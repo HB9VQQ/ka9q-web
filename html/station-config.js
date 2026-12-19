@@ -22,6 +22,9 @@ const STATION_CONFIG = {
     // LSB below 10 MHz, USB above. A frequency from the band list also selects
     // its band in the Band dropdown.
     defaultHz:   14185000,
+    // Zoom level index into ka9q-web.c zoom_table: 6 = 1 kHz/bin (1.6 MHz wide),
+    // 8 = 400 Hz/bin (650 kHz), 9 = 200 Hz/bin (324 kHz, the whole 20 m band).
+    defaultZoom: 9,
 
     // ── Per-port antenna configuration ───────────────────────────────────────
     // WAN ports (nginx HTTPS) and LAN ports (direct HTTP) both listed.

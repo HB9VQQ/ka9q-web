@@ -28,6 +28,7 @@
 #include <fcntl.h>
 #include <stdbool.h>
 #include <time.h>
+#include <math.h>
 #include <stdio.h>
 //#include <stdlib.h>
 #include <bsd/stdlib.h>
@@ -335,6 +336,10 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
   //ONION_INFO("Read from websocket: %d: %s", len, tmp);
 
 
+  // HB9VQQ: argument of a one-letter command ("F:<kHz>", "M:<preset>"). For a bare "F" or
+  // "M" (len 1) &tmp[2] pointed at uninitialised stack bytes, which were parsed and
+  // sent on to radiod.
+  char *arg = (len >= 2) ? &tmp[2] : "";
   char *token=strtok(tmp,":");
   // HB9VQQ: an empty message or one made only of ':' gives token==NULL -> strlen(NULL) crashed the server
   if(token != NULL && strlen(token)==1) {
@@ -375,8 +380,13 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
         }
         break;
       case 'F':
-      case 'f':
-        sp->frequency = strtod(&tmp[2],0) * 1000;
+      case 'f': {
+        // HB9VQQ: reject NaN, negative and out-of-range values (were cast to uint32 unchecked)
+        double fhz = strtod(arg,0) * 1000.0;
+        if (!isfinite(fhz) || fhz <= 0 || (Frontend.samprate > 0 && fhz > Frontend.samprate / 2))
+          break;
+        }
+        sp->frequency = strtod(arg,0) * 1000;
         int32_t min_f=sp->center_frequency-((sp->bin_width*sp->bins)/2);
         int32_t max_f=sp->center_frequency+((sp->bin_width*sp->bins)/2);
         if(sp->frequency<min_f || sp->frequency>max_f) {
@@ -390,11 +400,11 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
           sp->center_frequency = (Frontend.samprate / 2) - (sp->bin_width * sp->bins) / 2;
         }
         check_frequency(sp);
-        control_set_frequency(sp,&tmp[2]);
+        control_set_frequency(sp,arg);
         break;
       case 'M':
       case 'm':
-        control_set_mode(sp,&tmp[2]);
+        control_set_mode(sp,arg);
         control_poll(sp);
         break;
       case 'Z':
@@ -418,7 +428,8 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
           {
             char *endptr;
             double f = strtod(token,&endptr) * 1000.0;
-            if (token != endptr) {
+            // HB9VQQ: ignore NaN / out-of-range centers (were cast to uint32 unchecked)
+            if (token != endptr && isfinite(f) && f > 0 && (Frontend.samprate <= 0 || f <= Frontend.samprate / 2)) {
               sp->center_frequency = f;
             }
           }

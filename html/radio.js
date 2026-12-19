@@ -114,6 +114,11 @@
 
       function on_ws_open() {
         _wsReconnectDelay = 1000; _wsBanner(null); // HB9VQQ: reconnect succeeded
+        // HB9VQQ: until the server reports our requested frequency, its packets still carry
+        // the new session's defaults (10 MHz / center 16.2 MHz): don't treat them as user state
+        window._wsSynced = false;
+        clearTimeout(window._wsSyncTimer);
+        window._wsSyncTimer = setTimeout(function() { window._wsSynced = true; }, 5000);
         // get the SSRC
         ws.send("S:");
         // default to 20 Mtr band
@@ -248,9 +253,13 @@
       function on_ws_close(evt) {
         console.log("WebSocket closed:", evt);
         if (_pageUnloading || _wsReconnectTimer) return;
-        // Remember the current state so on_ws_open restores it on the new connection
-        if (isFinite(frequencyHz) && frequencyHz > 0) target_frequency = frequencyHz;
-        if (isFinite(centerHz) && centerHz > 0) target_center = centerHz;
+        // Remember the current state so on_ws_open restores it on the new connection.
+        // Only from a synced connection: one that died early holds server defaults.
+        if (window._wsSynced) {
+          if (isFinite(frequencyHz) && frequencyHz > 0) target_frequency = frequencyHz;
+          if (isFinite(centerHz) && centerHz > 0) target_center = centerHz;
+        }
+        window._wsSynced = false;
         var m = document.getElementById('mode'); if (m && m.value) target_preset = m.value;
         var z = parseInt(document.getElementById('zoom_level').value); if (isFinite(z)) target_zoom_level = z;
         var btn = document.getElementById('audio_button');
@@ -396,12 +405,14 @@
 // Take the server center first WITHOUT clamping, so setSpanHz()'s zoom-in check
 // ("tuned frequency fell out of view -> send Z:c:<freq>") judges the new window and
 // not the stale one (that check recentered on the tuned frequency after F5).
+// The frequency too: the same check sent Z:c:<stale frequency> otherwise.
               if (!spectrum._leftDragging) spectrum.centerHz = centerHz;
+              spectrum.setFrequency(frequencyHz);
               spectrum.setSpanHz(binWidthHz * binCount);
               if (!spectrum._leftDragging) {
                 spectrum.setCenterHz(centerHz);
               }
-              spectrum.setFrequency(frequencyHz);
+              if (!window._wsSynced && frequencyHz === target_frequency) window._wsSynced = true; // HB9VQQ
               spectrum.bins = binCount;
 // ── HB9VQQ BEGIN: restore saved center/frequency for first N WS packets after init ──
 // HB9VQQ: only the frequency is overridden. The center is no longer forced to the tuned
@@ -1654,6 +1665,7 @@ function saveSettings() {
   if (!settingsReady) return;
 // ── HB9VQQ BEGIN: saveSettings: null guard — spectrum not ready on first WS packet ──
   if (!spectrum || !spectrum.frequency) return; // Prevent saves during initialization
+  if (window._wsSynced === false) return; // HB9VQQ: don't persist a fresh server session's defaults
 // ── HB9VQQ END: saveSettings: null guard — spectrum not ready on first WS packet ──
   localStorage.setItem("tune_hz", spectrum.frequency.toString());
   localStorage.setItem("zoom_level", document.getElementById("zoom_level").valueAsNumber);

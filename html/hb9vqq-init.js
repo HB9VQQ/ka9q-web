@@ -239,13 +239,13 @@ spectrum.canvas.addEventListener('click', e => {
       window._suppressSpectrumClick = true;
       const hz = spot.frequency * 1000;
       document.getElementById('freq').value = (hz / 1000).toFixed(3);
-      ws.send('F:' + (hz / 1000).toFixed(3));
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + (hz / 1000).toFixed(3)); // HB9VQQ: not while reconnecting
       spectrum.setFrequency(hz);
     }
   });
 // ── HB9VQQ END: click-to-tune: DX spot click tunes radio ──
 
-  dxCluster.connect();
+  // HB9VQQ: (second dxCluster.connect() removed — already connected above)
   // Restore saved DX filter settings
   // ── HB9VQQ BEGIN: restore saved DX filter settings (region + mode) ──
 const _savedRegion = localStorage.getItem("dx_region");

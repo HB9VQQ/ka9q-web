@@ -233,6 +233,10 @@
         ws.onclose = on_ws_close;
         ws.binaryType = "arraybuffer";
         ws.onerror = on_ws_error;
+        // HB9VQQ: while (re)connecting, send() throws InvalidStateError and aborted the
+        // UI handler that called it (tune, mode, zoom ...). Drop the command instead.
+        var sock = ws, rawSend = ws.send.bind(ws);
+        ws.send = function(d) { if (sock.readyState === WebSocket.OPEN) rawSend(d); };
       }
 
       function _wsBanner(text) {

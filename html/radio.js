@@ -332,11 +332,16 @@
               } catch (e) {}
               // If the user is left-dragging (previewing a transient center), avoid stomping the
               // spectrum's transient center with the server center; otherwise apply normally.
+// HB9VQQ: set the span BEFORE the center. setCenterHz() clamps the center to
+// [span/2, nyquist - span/2] using the span it currently holds. With the old wide
+// span from the server's first packet (e.g. 32.4 MHz) a 14.185 MHz center was
+// clamped to 16.2 MHz; later packets carry the same center, so no update fixed it:
+// no frequency scale, "Tuned <-", waterfall shown at the wrong place.
+              spectrum.setSpanHz(binWidthHz * binCount);
               if (!spectrum._leftDragging) {
                 spectrum.setCenterHz(centerHz);
               }
               spectrum.setFrequency(frequencyHz);
-              spectrum.setSpanHz(binWidthHz * binCount);
               spectrum.bins = binCount;
 // ── HB9VQQ BEGIN: restore saved center/frequency for first N WS packets after init ──
               if (window._restoreCenterPackets > 0) {

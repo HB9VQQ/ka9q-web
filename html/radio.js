@@ -1626,10 +1626,15 @@ function checkMaxMinChanged(){  // Save the check boxes for show max and min
 
 function setDefaultSettings() {
   console.log("Setting default settings");
+// ── HB9VQQ BEGIN: first-visit default = an amateur band (per port via station-config.js) ──
+  const _portCfg = (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.ports) ? STATION_CONFIG.ports[window.location.port] : null;
+  const defHz = (_portCfg && _portCfg.defaultHz) || (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.defaultHz) || 14185000;
+  const defMode = (_portCfg && _portCfg.defaultMode) || (defHz < 10000000 ? 'lsb' : 'usb');
+// ── HB9VQQ END ──
   spectrum.averaging = 4;
-  spectrum.frequency = 10000000;
-  frequencyHz = 10000000;
-  target_frequency = 10000000;
+  spectrum.frequency = defHz;
+  frequencyHz = defHz;
+  target_frequency = defHz;
   spectrum.min_db = -115;
   document.getElementById("spectrum_min").value = spectrum.min_db;
   spectrum.max_db = -35;
@@ -1640,7 +1645,7 @@ function setDefaultSettings() {
   spectrum.wf_max_db = -35;
   document.getElementById("waterfall_max").value = spectrum.wf_max_db;
   spectrum.spectrumPercent = 65;
-  spectrum.centerHz = 10000000;
+  spectrum.centerHz = defHz;
   centerHz = spectrum.centerHz;
   target_center = centerHz;
   spectrum.maxHold = true;
@@ -1648,16 +1653,26 @@ function setDefaultSettings() {
   spectrum.paused = false;
   spectrum.decay = 1;
   spectrum.cursor_active = false;
-  document.getElementById("mode").value = "am";
-  target_preset = "am";
+  document.getElementById("mode").value = defMode;
+  target_preset = defMode;
   increment = 1000;
+// HB9VQQ: show the matching band in the selector (options are populated before init())
+  const _bcDef = document.getElementById("band_category");
+  const _bDef = document.getElementById("band");
+  if (_bcDef && _bDef) {
+    const _cat = ['amateur', 'broadcast', 'utility'].find(c => (bandOptions[c] || []).some(o => o.freq === defHz));
+    if (_cat) {
+      if (_bcDef.value !== _cat) { _bcDef.value = _cat; _bcDef.dispatchEvent(new Event('change')); }
+      _bDef.value = String(defHz);
+    }
+  }
   document.getElementById("colormap").value = 9;
   spectrum.colorIndex = 9;
   document.getElementById("meter").value = 0;
   meterType = 0;
   document.getElementById("zoom_level").value =6;
   target_zoom_level = 6;
-  spectrum.cursor_freq = 10000000;
+  spectrum.cursor_freq = defHz;
   spectrum.check_max = false;
   spectrum.check_min = false;
   switchModesByFrequency = true;

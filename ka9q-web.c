@@ -62,6 +62,7 @@ struct session {
   uint32_t ssrc;
   pthread_t poll_task;
   pthread_t spectrum_task;
+  bool spectrum_thread_started; // HB9VQQ: set once spectrum_task exists (join only then)
   pthread_mutex_t spectrum_mutex;
   uint32_t center_frequency;
   uint32_t frequency;           // tuned frequency, in Hz
@@ -224,7 +225,9 @@ void websocket_closed(struct session *sp) {
     sp->spectrum_active=false;
     stop_spectrum_stream(sp);
     pthread_mutex_unlock(&sp->spectrum_mutex);
-    pthread_join(sp->spectrum_task,NULL);
+    // HB9VQQ: a client that closed before sending "S:" has no thread -> joining it was undefined
+    if (sp->spectrum_thread_started)
+      pthread_join(sp->spectrum_task,NULL);
   }
   pthread_mutex_unlock(&sp->ws_mutex);
 }
@@ -312,7 +315,8 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
   }
 
   char tmp[MAX_BINS];
-  if (data_ready_len > sizeof(tmp))
+  // HB9VQQ: >= (was >): a read of exactly sizeof(tmp) bytes made tmp[len]=0 write past the buffer
+  if (data_ready_len >= sizeof(tmp))
     data_ready_len = sizeof(tmp) - 1;
 
   //fprintf(stderr,"websocket_cb: ws=%p len=%ld\n",ws,data_ready_len);
@@ -332,7 +336,8 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
 
 
   char *token=strtok(tmp,":");
-  if(strlen(token)==1) {
+  // HB9VQQ: an empty message or one made only of ':' gives token==NULL -> strlen(NULL) crashed the server
+  if(token != NULL && strlen(token)==1) {
     switch(*token) {
       case 'S':
       case 's':
@@ -347,9 +352,13 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
         pthread_mutex_unlock(&sp->ws_mutex);
         free(temp);
         // client is ready - start spectrum thread
-        if(pthread_create(&sp->spectrum_task,NULL,spectrum_thread,sp) == -1){
+        // HB9VQQ: only once per session; every further "S:" used to start another thread
+        if (sp->spectrum_thread_started)
+          break;
+        if(pthread_create(&sp->spectrum_task,NULL,spectrum_thread,sp) != 0){
           perror("pthread_create: spectrum_thread");
         } else {
+          sp->spectrum_thread_started = true;
           char buff[16];
           snprintf(buff,16,"spec_%u",sp->ssrc+1);
           pthread_setname_np(sp->spectrum_task, buff);
@@ -358,6 +367,7 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
       case 'A':
       case 'a':
         token=strtok(NULL,":");
+        if (token == NULL) break; // HB9VQQ: "A" alone crashed the server (strcmp(NULL))
         if(strcmp(token,"START")==0) {
           sp->audio_active=true;
         } else if(strcmp(&tmp[2],"STOP")==0) {
@@ -390,6 +400,7 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
       case 'Z':
       case 'z':
         token=strtok(NULL,":");
+        if (token == NULL) break; // HB9VQQ: "Z" alone crashed the server (strcmp(NULL))
         if(strcmp(token,"+")==0) {
           pthread_mutex_lock(&sp->spectrum_mutex);
           zoom(sp,1);

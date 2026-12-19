@@ -1637,7 +1637,7 @@ function setDefaultSettings() {
   const _portCfg = (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.ports) ? STATION_CONFIG.ports[window.location.port] : null;
   const defHz = (_portCfg && _portCfg.defaultHz) || (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.defaultHz) || 14185000;
   const defMode = (_portCfg && _portCfg.defaultMode) || (defHz < 10000000 ? 'lsb' : 'usb');
-  const defZoom = (_portCfg && _portCfg.defaultZoom) || (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.defaultZoom) || 9;
+  const defZoom = (_portCfg && _portCfg.defaultZoom) || (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.defaultZoom) || 10;
 // ── HB9VQQ END ──
   spectrum.averaging = 4;
   spectrum.frequency = defHz;

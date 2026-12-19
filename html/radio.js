@@ -256,6 +256,9 @@
 
       function on_ws_close(evt) {
         console.log("WebSocket closed:", evt);
+        // The 5 s sync fallback of this connection must not fire while reconnecting,
+        // or saveSettings() would persist the dead session's unsynced view.
+        clearTimeout(window._wsSyncTimer);
         if (_pageUnloading || _wsReconnectTimer) return;
         // Remember the current state so on_ws_open restores it on the new connection.
         // Only from a synced connection: one that died early holds server defaults.

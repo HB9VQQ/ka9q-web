@@ -585,6 +585,9 @@ onion_connection_status status(void *data, onion_request * req,
         "</head>"
         "<body>"
         "  <h1>G0ORX Web SDR - Status</h1>");
+    // HB9VQQ: hold session_mutex while walking the list (as /users does); a client
+    // disconnecting during the walk freed the session under our feet
+    pthread_mutex_lock(&session_mutex);
     sprintf(text,"<b>Sessions: %d</b>",nsessions);
     onion_response_write0(res, text);
 
@@ -605,12 +608,13 @@ onion_connection_status status(void *data, onion_request * req,
       while(sp!=NULL) {
         int32_t min_f=sp->center_frequency-((sp->bin_width*sp->bins)/2);
         int32_t max_f=sp->center_frequency+((sp->bin_width*sp->bins)/2);
-        sprintf(text,"<tr><td>%s</td><td>%d</td><td>%d to %d</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%s</td></tr>",sp->client,sp->ssrc,min_f,max_f,sp->frequency,sp->center_frequency,sp->bins,sp->bin_width,sp->audio_active?"Enabled":"Disabled");
+        snprintf(text,sizeof(text),"<tr><td>%s</td><td>%d</td><td>%d to %d</td><td>%d</td><td>%d</td><td>%d</td><td>%d</td><td>%s</td></tr>",sp->client,sp->ssrc,min_f,max_f,sp->frequency,sp->center_frequency,sp->bins,sp->bin_width,sp->audio_active?"Enabled":"Disabled");
         onion_response_write0(res, text);
         sp=sp->next;
       }
       onion_response_write0(res, "</table>");
     }
+    pthread_mutex_unlock(&session_mutex);
 
     onion_response_write0(res,
         "</body>"

@@ -1177,7 +1177,7 @@ Spectrum.prototype.drawSpectrumWaterfall = function(data,getNewMinMax)
 {
         const useN0 = false;
         const rangeBias = -5;       // Bias the spectrum and waterfall range by this amount 
-        const waterfallBias = 11;    // Further bias the waterfall range by this amount
+        const waterfallBias = 2;     // HB9VQQ: was 11 (wf floor 6 dB above noise -> nearly black); now 3 dB below noise floor
         if(getNewMinMax){
             if(useN0) { // N0 took too long to settle...
                 this.minimum = Math.round(noise_density_audio) + 17;

@@ -1654,10 +1654,8 @@ Spectrum.prototype.onKeypress = function(e) {
         this.baselineUp();
     } else if (e.key == "ArrowDown") {
         this.baselineDown();
-    } else if (e.key == "ArrowLeft") {
-        this.rangeDecrease();
-    } else if (e.key == "ArrowRight") {
-        this.rangeIncrease();
+    // HB9VQQ: ArrowLeft/Right tune by step everywhere (hb9vqq-init.js); changing
+    // the range here as well would make one key press do two things.
     } else if (e.key == "s") {
         this.incrementSpectrumPercent();
     } else if (e.key == "w") {

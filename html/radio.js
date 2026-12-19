@@ -517,6 +517,9 @@
 
         // set zoom, preset, spectrum percentage?
         spectrum.setAveraging(spectrum.averaging);
+// HB9VQQ: show the loaded/default averaging in the AVG slider and its label (HTML says 10)
+        (function() { var ai = document.getElementById('fft_avg_input'), al = document.getElementById('fft_avg_val');
+          if (isFinite(spectrum.averaging)) { if (ai) ai.value = spectrum.averaging; if (al) al.textContent = spectrum.averaging; } })();
         spectrum.setColormap(spectrum.colorIndex);
         updateRangeValues();
         player.volume(1.00);
@@ -1644,7 +1647,7 @@ function setDefaultSettings() {
   const defMode = (_portCfg && _portCfg.defaultMode) || (defHz < 10000000 ? 'lsb' : 'usb');
   const defZoom = (_portCfg && _portCfg.defaultZoom) || (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.defaultZoom) || 10;
 // ── HB9VQQ END ──
-  spectrum.averaging = 4;
+  spectrum.averaging = 15; // HB9VQQ: first-visit default (was 4)
   spectrum.frequency = defHz;
   frequencyHz = defHz;
   target_frequency = defHz;

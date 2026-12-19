@@ -1680,9 +1680,20 @@ function setDefaultSettings() {
 
 function loadSettings() {
   console.log(`localStorage.length = ${localStorage.length}`);
- if (localStorage.length == 0) {
+// ── HB9VQQ BEGIN: first-visit detection by saved keys, not localStorage.length ──
+// Other scripts (smeter.js on DOMContentLoaded, compressor, RMNoise, resizer) write
+// their own keys before init() runs, so length > 0 even on a first visit. Restoring
+// then yields tune_hz=NaN and preset=null: frequency -0.001, empty mode. A visit that
+// hit that bug may also have saved an invalid tune_hz or an empty preset.
+  const _savedHz = parseFloat(localStorage.getItem("tune_hz"));
+  const _savedPreset = localStorage.getItem("preset");
+  const _savedZoom = parseInt(localStorage.getItem("zoom_level"));
+  const _savedCenter = parseFloat(localStorage.getItem("spectrum_center_hz"));
+  if (!isFinite(_savedHz) || _savedHz <= 0 || !_savedPreset ||
+      !isFinite(_savedZoom) || !isFinite(_savedCenter) || _savedCenter <= 0) {
     return false;
   }
+// ── HB9VQQ END ──
   spectrum.averaging = parseInt(localStorage.getItem("averaging"));
   spectrum.frequency = parseFloat(localStorage.getItem("tune_hz"));
   frequencyHz = parseFloat(localStorage.getItem("tune_hz"));

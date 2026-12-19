@@ -287,6 +287,7 @@
                 } else {
                   window._restoreFreqHz = null;
                   window._restoreFreqUntil = null;
+                  window._restoreCenterPackets = 0; // HB9VQQ: else the block below sets center/frequency to null
                   frequencyHz=hz;
                 }
                 update=1;
@@ -344,7 +345,7 @@
               spectrum.setFrequency(frequencyHz);
               spectrum.bins = binCount;
 // ── HB9VQQ BEGIN: restore saved center/frequency for first N WS packets after init ──
-              if (window._restoreCenterPackets > 0) {
+              if (window._restoreCenterPackets > 0 && isFinite(window._restoreFreqHz) && window._restoreFreqHz > 0) {
                 window._restoreCenterPackets--;
                 spectrum.setCenterHz(window._restoreFreqHz);
                 spectrum.setFrequency(window._restoreFreqHz);

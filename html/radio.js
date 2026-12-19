@@ -131,6 +131,13 @@
         } catch (e) {}
   // Attach listeners so spinner/caret presses auto-send
   try { attachEdgeInputListeners(); } catch (e) {}
+// ── HB9VQQ BEGIN: first visit — autoscale like the button, once the zoomed spectrum arrives ──
+        if (window._firstVisitAutoscale) {
+          window._firstVisitAutoscale = false;
+          setTimeout(autoscaleButtonPush, 1500);
+          setTimeout(autoscaleButtonPush, 4000); // again after averaging settles
+        }
+// ── HB9VQQ END ──
       }
       
       // Send a request to the server to change the spectrum poll interval (milliseconds).
@@ -1673,6 +1680,7 @@ function setDefaultSettings() {
   meterType = 0;
   document.getElementById("zoom_level").value = defZoom;
   target_zoom_level = defZoom;
+  window._firstVisitAutoscale = true; // HB9VQQ: autoscale once data flows (see on_ws_open)
   spectrum.cursor_freq = defHz;
   spectrum.check_max = false;
   spectrum.check_min = false;

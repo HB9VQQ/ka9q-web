@@ -693,7 +693,23 @@
     let decrementing = false;
     let currentMultiplier = 1;
 
+    // HB9VQQ: global shortcuts must not fire while the user types in a field (RMNoise
+    // login, memory description, DX bridge URL...): Space toggled audio and could not be
+    // typed, 'f' toggled fullscreen, Shift+Arrow (select text) retuned the radio.
+    function _isTypingTarget(e) {
+      var t = e.target;
+      if (!t || !t.tagName) return false;
+      var tag = t.tagName.toUpperCase();
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable) return true;
+      if (tag === 'INPUT') {
+        var type = (t.type || '').toLowerCase();
+        return !['checkbox', 'radio', 'range', 'button', 'submit'].includes(type);
+      }
+      return false;
+    }
+
     document.addEventListener('keydown', function(e) {
+      if (_isTypingTarget(e)) return;
       // Shift + Ctrl + Right Arrow
       if (e.shiftKey && e.ctrlKey && e.code === 'ArrowRight') {
         if (!incrementing) {
@@ -754,6 +770,7 @@
     // Allow 'f' to toggle spectrum fullscreen even when the waterfall/canvas does not have focus.
     // If the waterfall canvas already has focus, Spectrum.prototype.onKeypress will handle 'f'.
     document.addEventListener('keydown', function(e) {
+      if (_isTypingTarget(e)) return;
       if (e.key === 'f' || e.code === 'KeyF') {
         try {
           const waterfall = document.getElementById('waterfall');
@@ -789,6 +806,7 @@
     // Space bar toggles audio (calls audio_start_stop defined in radio.html)
     // Placed here next to other keyboard handlers for readability.
     document.addEventListener('keydown', function(e) {
+      if (_isTypingTarget(e)) return;
       // Prefer e.code when available; fall back to e.key for older browsers
       if (e.code === 'Space' || e.key === ' ') {
         // If the spectrum is fullscreen, prevent page scrolling but do not toggle audio here.

@@ -293,7 +293,9 @@ document.addEventListener("DOMContentLoaded", function() {
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') document.getElementById('help-modal').style.display = 'none';
     // Arrow keys tune frequency by step (skip if focus is on an input)
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    // HB9VQQ: not with Shift/Ctrl/Alt: radio.js handles Shift(+Ctrl)+Arrow with auto-repeat,
+    // and both handlers firing made every Shift+Arrow step twice.
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
       const tag = document.activeElement ? document.activeElement.tagName : '';
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       e.preventDefault();

@@ -113,6 +113,12 @@
       }
 
       function on_ws_open() {
+        _wsReconnectDelay = 1000; _wsBanner(null); // HB9VQQ: reconnect succeeded
+        // HB9VQQ: until the server reports our requested frequency, its packets still carry
+        // the new session's defaults (10 MHz / center 16.2 MHz): don't treat them as user state
+        window._wsSynced = false;
+        clearTimeout(window._wsSyncTimer);
+        window._wsSyncTimer = setTimeout(function() { window._wsSynced = true; }, 5000);
         // get the SSRC
         ws.send("S:");
         // default to 20 Mtr band
@@ -131,6 +137,13 @@
         } catch (e) {}
   // Attach listeners so spinner/caret presses auto-send
   try { attachEdgeInputListeners(); } catch (e) {}
+// ── HB9VQQ BEGIN: first visit — autoscale like the button, once the zoomed spectrum arrives ──
+        if (window._firstVisitAutoscale) {
+          window._firstVisitAutoscale = false;
+          setTimeout(autoscaleButtonPush, 1500);
+          setTimeout(autoscaleButtonPush, 4000); // again after averaging settles
+        }
+// ── HB9VQQ END ──
       }
       
       // Send a request to the server to change the spectrum poll interval (milliseconds).
@@ -204,9 +217,66 @@
         }
       }
       
-      function on_ws_close(evt) {
-         console.log("WebSocket closed:", evt);
+// ── HB9VQQ BEGIN: WebSocket auto-reconnect with status banner ──
+      var _wsReconnectDelay = 1000;   // ms, doubles per failed attempt up to 30 s
+      var _wsReconnectTimer = null;
+      var _pageUnloading = false;
+      window.addEventListener('beforeunload', function() { _pageUnloading = true; });
+
+      function connectWebSocket() {
+        ws = new WebSocket(
+            (window.location.protocol == 'https:' ? 'wss://' : 'ws://') +
+            window.location.host
+        );
+        ws.onmessage = on_ws_message;
+        ws.onopen = on_ws_open;
+        ws.onclose = on_ws_close;
+        ws.binaryType = "arraybuffer";
+        ws.onerror = on_ws_error;
+        // HB9VQQ: while (re)connecting, send() throws InvalidStateError and aborted the
+        // UI handler that called it (tune, mode, zoom ...). Drop the command instead.
+        var sock = ws, rawSend = ws.send.bind(ws);
+        ws.send = function(d) { if (sock.readyState === WebSocket.OPEN) rawSend(d); };
       }
+
+      function _wsBanner(text) {
+        var b = document.getElementById('ws-status-banner');
+        if (!text) { if (b) b.style.display = 'none'; return; }
+        if (!b) {
+          b = document.createElement('div');
+          b.id = 'ws-status-banner';
+          b.style.cssText = 'position:fixed;top:40px;left:50%;transform:translateX(-50%);z-index:10000;' +
+            'background:#3a1010;color:#ffb0b0;border:1px solid #ff5050;border-radius:4px;' +
+            'padding:6px 14px;font:13px monospace;box-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none';
+          document.body.appendChild(b);
+        }
+        b.textContent = text;
+        b.style.display = '';
+      }
+
+      function on_ws_close(evt) {
+        console.log("WebSocket closed:", evt);
+        if (_pageUnloading || _wsReconnectTimer) return;
+        // Remember the current state so on_ws_open restores it on the new connection.
+        // Only from a synced connection: one that died early holds server defaults.
+        if (window._wsSynced) {
+          if (isFinite(frequencyHz) && frequencyHz > 0) target_frequency = frequencyHz;
+          if (isFinite(centerHz) && centerHz > 0) target_center = centerHz;
+        }
+        window._wsSynced = false;
+        var m = document.getElementById('mode'); if (m && m.value) target_preset = m.value;
+        var z = parseInt(document.getElementById('zoom_level').value); if (isFinite(z)) target_zoom_level = z;
+        var btn = document.getElementById('audio_button');
+        window._resumeAudioAfterReconnect = !!(btn && btn.value === 'STOP');
+        _wsBanner('Connection to receiver lost \u2014 reconnecting in ' + Math.round(_wsReconnectDelay / 1000) + ' s \u2026');
+        _wsReconnectTimer = setTimeout(function() {
+          _wsReconnectTimer = null;
+          _wsReconnectDelay = Math.min(_wsReconnectDelay * 2, 30000);
+          _wsBanner('Reconnecting \u2026');
+          connectWebSocket();
+        }, _wsReconnectDelay);
+      }
+// ── HB9VQQ END: WebSocket auto-reconnect ──
     
       async function on_ws_message(evt) {
         if(typeof evt.data === 'string') {
@@ -216,6 +286,11 @@
           let args=temp.split(":");
           if(args[0]=='S') { // get our ssrc
             ssrc=parseInt(args[1]);
+            // HB9VQQ: audio was on before a reconnect — restart it with the new SSRC
+            if (window._resumeAudioAfterReconnect) {
+              window._resumeAudioAfterReconnect = false;
+              ws.send("A:START:" + ssrc.toString());
+            }
           }
         } else if(evt.data instanceof ArrayBuffer) {
           var data = evt.data;
@@ -280,6 +355,7 @@
                 } else {
                   window._restoreFreqHz = null;
                   window._restoreFreqUntil = null;
+                  window._restoreCenterPackets = 0; // HB9VQQ: else the block below sets center/frequency to null
                   frequencyHz=hz;
                 }
                 update=1;
@@ -325,16 +401,29 @@
               } catch (e) {}
               // If the user is left-dragging (previewing a transient center), avoid stomping the
               // spectrum's transient center with the server center; otherwise apply normally.
+// HB9VQQ: set the span BEFORE the center. setCenterHz() clamps the center to
+// [span/2, nyquist - span/2] using the span it currently holds. With the old wide
+// span from the server's first packet (e.g. 32.4 MHz) a 14.185 MHz center was
+// clamped to 16.2 MHz; later packets carry the same center, so no update fixed it:
+// no frequency scale, "Tuned <-", waterfall shown at the wrong place.
+// Take the server center first WITHOUT clamping, so setSpanHz()'s zoom-in check
+// ("tuned frequency fell out of view -> send Z:c:<freq>") judges the new window and
+// not the stale one (that check recentered on the tuned frequency after F5).
+// The frequency too: the same check sent Z:c:<stale frequency> otherwise.
+              if (!spectrum._leftDragging) spectrum.centerHz = centerHz;
+              spectrum.setFrequency(frequencyHz);
+              spectrum.setSpanHz(binWidthHz * binCount);
               if (!spectrum._leftDragging) {
                 spectrum.setCenterHz(centerHz);
               }
-              spectrum.setFrequency(frequencyHz);
-              spectrum.setSpanHz(binWidthHz * binCount);
+              if (!window._wsSynced && frequencyHz === target_frequency) window._wsSynced = true; // HB9VQQ
               spectrum.bins = binCount;
 // ── HB9VQQ BEGIN: restore saved center/frequency for first N WS packets after init ──
-              if (window._restoreCenterPackets > 0) {
+// HB9VQQ: only the frequency is overridden. The center is no longer forced to the tuned
+// frequency: on_ws_open sends Z:c:<saved center>, the server applies it, and the
+// center it reports always matches the spectrum data (no misaligned view).
+              if (window._restoreCenterPackets > 0 && isFinite(window._restoreFreqHz) && window._restoreFreqHz > 0) {
                 window._restoreCenterPackets--;
-                spectrum.setCenterHz(window._restoreFreqHz);
                 spectrum.setFrequency(window._restoreFreqHz);
               }
 // ── HB9VQQ END: restore saved center/frequency for first N WS packets after init ──
@@ -479,15 +568,7 @@
 
         //msg=document.getElementById('msg');
         //msg.focus();
-        ws=new WebSocket(
-            (window.location.protocol == 'https:' ? 'wss://' : 'ws://') +
-            window.location.host
-        );
-        ws.onmessage=on_ws_message;
-        ws.onopen=on_ws_open;
-        ws.onclose=on_ws_close;
-        ws.binaryType = "arraybuffer";
-        ws.onerror = on_ws_error;
+        connectWebSocket(); // HB9VQQ: shared with auto-reconnect
         document.getElementById('waterfall').addEventListener("wheel", onWheel, {passive: false});
 // HB9VQQ: add panner_control to mouse-wheel adjustable controls
         ['waterfall_max_range','waterfall_min_range','zoom_level','volume_control','panner_control'].forEach(function(id) {
@@ -505,6 +586,9 @@
 
         // set zoom, preset, spectrum percentage?
         spectrum.setAveraging(spectrum.averaging);
+// HB9VQQ: show the loaded/default averaging in the AVG slider and its label (HTML says 10)
+        (function() { var ai = document.getElementById('fft_avg_input'), al = document.getElementById('fft_avg_val');
+          if (isFinite(spectrum.averaging)) { if (ai) ai.value = spectrum.averaging; if (al) al.textContent = spectrum.averaging; } })();
         spectrum.setColormap(spectrum.colorIndex);
         updateRangeValues();
         player.volume(1.00);
@@ -609,7 +693,23 @@
     let decrementing = false;
     let currentMultiplier = 1;
 
+    // HB9VQQ: global shortcuts must not fire while the user types in a field (RMNoise
+    // login, memory description, DX bridge URL...): Space toggled audio and could not be
+    // typed, 'f' toggled fullscreen, Shift+Arrow (select text) retuned the radio.
+    function _isTypingTarget(e) {
+      var t = e.target;
+      if (!t || !t.tagName) return false;
+      var tag = t.tagName.toUpperCase();
+      if (tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable) return true;
+      if (tag === 'INPUT') {
+        var type = (t.type || '').toLowerCase();
+        return !['checkbox', 'radio', 'range', 'button', 'submit'].includes(type);
+      }
+      return false;
+    }
+
     document.addEventListener('keydown', function(e) {
+      if (_isTypingTarget(e)) return;
       // Shift + Ctrl + Right Arrow
       if (e.shiftKey && e.ctrlKey && e.code === 'ArrowRight') {
         if (!incrementing) {
@@ -670,6 +770,7 @@
     // Allow 'f' to toggle spectrum fullscreen even when the waterfall/canvas does not have focus.
     // If the waterfall canvas already has focus, Spectrum.prototype.onKeypress will handle 'f'.
     document.addEventListener('keydown', function(e) {
+      if (_isTypingTarget(e)) return;
       if (e.key === 'f' || e.code === 'KeyF') {
         try {
           const waterfall = document.getElementById('waterfall');
@@ -705,6 +806,7 @@
     // Space bar toggles audio (calls audio_start_stop defined in radio.html)
     // Placed here next to other keyboard handlers for readability.
     document.addEventListener('keydown', function(e) {
+      if (_isTypingTarget(e)) return;
       // Prefer e.code when available; fall back to e.key for older browsers
       if (e.code === 'Space' || e.key === ' ') {
         // If the spectrum is fullscreen, prevent page scrolling but do not toggle audio here.
@@ -1585,6 +1687,7 @@ function saveSettings() {
   if (!settingsReady) return;
 // ── HB9VQQ BEGIN: saveSettings: null guard — spectrum not ready on first WS packet ──
   if (!spectrum || !spectrum.frequency) return; // Prevent saves during initialization
+  if (window._wsSynced === false) return; // HB9VQQ: don't persist a fresh server session's defaults
 // ── HB9VQQ END: saveSettings: null guard — spectrum not ready on first WS packet ──
   localStorage.setItem("tune_hz", spectrum.frequency.toString());
   localStorage.setItem("zoom_level", document.getElementById("zoom_level").valueAsNumber);
@@ -1626,10 +1729,16 @@ function checkMaxMinChanged(){  // Save the check boxes for show max and min
 
 function setDefaultSettings() {
   console.log("Setting default settings");
-  spectrum.averaging = 4;
-  spectrum.frequency = 10000000;
-  frequencyHz = 10000000;
-  target_frequency = 10000000;
+// ── HB9VQQ BEGIN: first-visit default = an amateur band (per port via station-config.js) ──
+  const _portCfg = (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.ports) ? STATION_CONFIG.ports[window.location.port] : null;
+  const defHz = (_portCfg && _portCfg.defaultHz) || (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.defaultHz) || 14185000;
+  const defMode = (_portCfg && _portCfg.defaultMode) || (defHz < 10000000 ? 'lsb' : 'usb');
+  const defZoom = (_portCfg && _portCfg.defaultZoom) || (typeof STATION_CONFIG !== 'undefined' && STATION_CONFIG.defaultZoom) || 10;
+// ── HB9VQQ END ──
+  spectrum.averaging = 15; // HB9VQQ: first-visit default (was 4)
+  spectrum.frequency = defHz;
+  frequencyHz = defHz;
+  target_frequency = defHz;
   spectrum.min_db = -115;
   document.getElementById("spectrum_min").value = spectrum.min_db;
   spectrum.max_db = -35;
@@ -1640,24 +1749,35 @@ function setDefaultSettings() {
   spectrum.wf_max_db = -35;
   document.getElementById("waterfall_max").value = spectrum.wf_max_db;
   spectrum.spectrumPercent = 65;
-  spectrum.centerHz = 10000000;
+  spectrum.centerHz = defHz;
   centerHz = spectrum.centerHz;
   target_center = centerHz;
   spectrum.maxHold = true;
   document.getElementById("max_hold").checked = spectrum.maxHold;
   spectrum.paused = false;
-  spectrum.decay = 1;
+  spectrum.decay = 1.01; // HB9VQQ: was 1, which is not in the Decay list (dropdown showed blank); 1.01 is the HTML default
   spectrum.cursor_active = false;
-  document.getElementById("mode").value = "am";
-  target_preset = "am";
+  document.getElementById("mode").value = defMode;
+  target_preset = defMode;
   increment = 1000;
+// HB9VQQ: show the matching band in the selector (options are populated before init())
+  const _bcDef = document.getElementById("band_category");
+  const _bDef = document.getElementById("band");
+  if (_bcDef && _bDef) {
+    const _cat = ['amateur', 'broadcast', 'utility'].find(c => (bandOptions[c] || []).some(o => o.freq === defHz));
+    if (_cat) {
+      if (_bcDef.value !== _cat) { _bcDef.value = _cat; _bcDef.dispatchEvent(new Event('change')); }
+      _bDef.value = String(defHz);
+    }
+  }
   document.getElementById("colormap").value = 9;
   spectrum.colorIndex = 9;
   document.getElementById("meter").value = 0;
   meterType = 0;
-  document.getElementById("zoom_level").value =6;
-  target_zoom_level = 6;
-  spectrum.cursor_freq = 10000000;
+  document.getElementById("zoom_level").value = defZoom;
+  target_zoom_level = defZoom;
+  window._firstVisitAutoscale = true; // HB9VQQ: autoscale once data flows (see on_ws_open)
+  spectrum.cursor_freq = defHz;
   spectrum.check_max = false;
   spectrum.check_min = false;
   switchModesByFrequency = true;
@@ -1680,9 +1800,20 @@ function setDefaultSettings() {
 
 function loadSettings() {
   console.log(`localStorage.length = ${localStorage.length}`);
- if (localStorage.length == 0) {
+// ── HB9VQQ BEGIN: first-visit detection by saved keys, not localStorage.length ──
+// Other scripts (smeter.js on DOMContentLoaded, compressor, RMNoise, resizer) write
+// their own keys before init() runs, so length > 0 even on a first visit. Restoring
+// then yields tune_hz=NaN and preset=null: frequency -0.001, empty mode. A visit that
+// hit that bug may also have saved an invalid tune_hz or an empty preset.
+  const _savedHz = parseFloat(localStorage.getItem("tune_hz"));
+  const _savedPreset = localStorage.getItem("preset");
+  const _savedZoom = parseInt(localStorage.getItem("zoom_level"));
+  const _savedCenter = parseFloat(localStorage.getItem("spectrum_center_hz"));
+  if (!isFinite(_savedHz) || _savedHz <= 0 || !_savedPreset ||
+      !isFinite(_savedZoom) || !isFinite(_savedCenter) || _savedCenter <= 0) {
     return false;
   }
+// ── HB9VQQ END ──
   spectrum.averaging = parseInt(localStorage.getItem("averaging"));
   spectrum.frequency = parseFloat(localStorage.getItem("tune_hz"));
   frequencyHz = parseFloat(localStorage.getItem("tune_hz"));
@@ -1710,6 +1841,7 @@ function loadSettings() {
   document.getElementById("max_hold").checked = spectrum.maxHold;
   spectrum.paused = (localStorage.getItem("paused") == "true");
   spectrum.decay = parseFloat(localStorage.getItem("decay"));
+  if (!['9999', '1.001', '1.01', '1.1'].includes(String(spectrum.decay))) spectrum.decay = 1.01; // HB9VQQ: old saved 1 / NaN
   spectrum.cursor_active = (localStorage.getItem("cursor_active") == "true");
   document.getElementById("mode").value = localStorage.getItem("preset");
   const savedBandCat = localStorage.getItem("band_category");

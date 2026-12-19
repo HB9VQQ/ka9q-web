@@ -297,6 +297,7 @@ function init() {
 
   btn.addEventListener('click', () => {
     const visible = panel.style.display !== 'none';
+    try { localStorage.setItem('compassVisible', visible ? '0' : '1'); } catch (e) {} // HB9VQQ: state was read but never saved
     if (visible) {
       panel.style.display = 'none';
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -311,6 +312,7 @@ function init() {
   });
 
   closeBtn.addEventListener('click', () => {
+    try { localStorage.setItem('compassVisible', '0'); } catch (e) {} // HB9VQQ
     panel.style.display = 'none';
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
   });

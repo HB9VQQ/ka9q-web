@@ -24,7 +24,10 @@ window.DXCluster = class DXCluster {
   }
   connect() {
     this._intentionalClose = false;
-    this._ws = new WebSocket(this._url);
+    // HB9VQQ: one connection only. connect() was called twice at startup (two sockets per
+    // visitor), and a replaced socket's onclose scheduled yet another connect().
+    if (this._ws && this._ws.readyState <= WebSocket.OPEN) return;
+    const ws = this._ws = new WebSocket(this._url);
     this._ws.onopen = () => { this._backoff = 1000; this.onStatus?.('connected'); };
     this._ws.onmessage = e => {
       let parsed; try { parsed = JSON.parse(e.data); } catch { return; }
@@ -34,14 +37,14 @@ window.DXCluster = class DXCluster {
     };
     this._ws.onerror = () => this.onStatus?.('error');
     this._ws.onclose = () => {
-      if (this._intentionalClose) return;
+      if (this._intentionalClose || ws !== this._ws) return;
       this.onStatus?.('reconnecting');
       this._backoff = Math.min(this._backoff * 2, 30000);
       setTimeout(() => this.connect(), this._backoff);
     };
   }
   reconnect(newUrl) {
-    this._intentionalClose = true; this._ws?.close();
+    this._intentionalClose = true; this._ws?.close(); this._ws = null;
     this._url = newUrl; this._backoff = 1000; this.connect();
   }
   _insertSpot(spot) {

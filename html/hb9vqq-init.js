@@ -239,13 +239,13 @@ spectrum.canvas.addEventListener('click', e => {
       window._suppressSpectrumClick = true;
       const hz = spot.frequency * 1000;
       document.getElementById('freq').value = (hz / 1000).toFixed(3);
-      ws.send('F:' + (hz / 1000).toFixed(3));
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + (hz / 1000).toFixed(3)); // HB9VQQ: not while reconnecting
       spectrum.setFrequency(hz);
     }
   });
 // ── HB9VQQ END: click-to-tune: DX spot click tunes radio ──
 
-  dxCluster.connect();
+  // HB9VQQ: (second dxCluster.connect() removed — already connected above)
   // Restore saved DX filter settings
   // ── HB9VQQ BEGIN: restore saved DX filter settings (region + mode) ──
 const _savedRegion = localStorage.getItem("dx_region");
@@ -293,7 +293,9 @@ document.addEventListener("DOMContentLoaded", function() {
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') document.getElementById('help-modal').style.display = 'none';
     // Arrow keys tune frequency by step (skip if focus is on an input)
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    // HB9VQQ: not with Shift/Ctrl/Alt: radio.js handles Shift(+Ctrl)+Arrow with auto-repeat,
+    // and both handlers firing made every Shift+Arrow step twice.
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
       const tag = document.activeElement ? document.activeElement.tagName : '';
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       e.preventDefault();

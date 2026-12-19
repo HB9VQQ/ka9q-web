@@ -16,6 +16,16 @@ const STATION_CONFIG = {
     dxClusterWs: 'wss://dxmap.hb9vqq.ch/dx-ws',
     solarApiUrl: 'https://dxmap.hb9vqq.ch/data/eu_v4.json',
 
+    // ── First-visit default frequency (Hz) ──────────────────────────────────
+    // Used when a visitor has no saved settings. A port entry below may set its
+    // own defaultHz / defaultMode ('usb', 'lsb', 'am', ...). Mode defaults to
+    // LSB below 10 MHz, USB above. A frequency from the band list also selects
+    // its band in the Band dropdown.
+    defaultHz:   14185000,
+    // Zoom level index into ka9q-web.c zoom_table: 6 = 1 kHz/bin (1.6 MHz wide),
+    // 8 = 400 Hz/bin (650 kHz), 9 = 200 Hz/bin (324 kHz), 10 = 120 Hz/bin (194 kHz).
+    defaultZoom: 10,
+
     // ── Per-port antenna configuration ───────────────────────────────────────
     // WAN ports (nginx HTTPS) and LAN ports (direct HTTP) both listed.
     // type: 'omni'        — omnidirectional, no rotator

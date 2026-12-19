@@ -30,6 +30,7 @@ function positionSpecResizer() {
 
   // Redraw DX overlay continuously during spec-resizer drag
   document.addEventListener('mousemove', () => {
+    if (!dragging) return;   // only while this handle is dragged, not on every mouse move
     if (window._dxOverlay) requestAnimationFrame(() => window._dxOverlay.draw());
   });
 
@@ -148,6 +149,7 @@ let frame=0;
 
   // Redraw DX overlay continuously during spec-resizer drag
   document.addEventListener('mousemove', () => {
+    if (!dragging) return;   // only while this handle is dragged, not on every mouse move
     if (window._dxOverlay) requestAnimationFrame(() => window._dxOverlay.draw());
   });
 
@@ -229,157 +231,10 @@ const _callInp = document.querySelector('.call-inp'); if (_callInp) _callInp.add
 // ── Audio button ──
 
 
-// ── Analog S-meter — mode-aware ──
-// mode: 0=Signal/RSSI, 1=SNR, 2=OVR
-function drawAnalogSMeter(value, mode) {
-  const canvas = document.getElementById('sMeter');
-  if (!canvas || canvas.offsetParent === null) return;
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, H = canvas.height;
-  const cx = W / 2, cy = H - 14, R = H - 22;
+// The analog S-meter is drawn by drawAnalogSMeter() in smeter.js. A second,
+// unused copy here referenced undefined variables and was overwritten anyway
+// (smeter.js is loaded with defer, so it runs later); removed.
 
-  // Background
-  ctx.fillStyle = '#060b12';
-  ctx.fillRect(0, 0, W, H);
-  ctx.beginPath();
-  ctx.arc(cx, cy, R, Math.PI, 2 * Math.PI);
-  ctx.fillStyle = '#0d1b2a';
-  ctx.fill();
-  ctx.strokeStyle = '#1e2d3d';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, R, Math.PI, 2 * Math.PI);
-  ctx.stroke();
-
-  // Mode-specific scales
-  let scaleMarks, fraction, arcColor, labelText;
-
-  if (mode === 0) {
-    // ── Signal (RSSI) scale ──
-    scaleMarks = [
-      {f:0,     t:'1'  }, {f:0.125, t:'3'  }, {f:0.25,  t:'5'  },
-      {f:0.375, t:'7'  }, {f:0.5,   t:'9'  }, {f:0.667, t:'+20'},
-      {f:0.833, t:'+40'}, {f:1.0,   t:'+60'}
-    ];
-    // fraction from smeter.js logic
-    const adj = value - smallestSig;
-    if (value <= s9Level)
-      fraction = Math.max(0, adj / belowS9Span * s9pfs);
-    else if (value >= biggestSig)
-      fraction = 1;
-    else
-      fraction = s9pfs + (adj - adjAtS9) / aboveS9Span * (1 - s9pfs);
-    arcColor  = fraction > s9pfs ? '#ff5030' : '#00d4c8';
-    labelText = value + ' dBm';
-
-  } else if (mode === 1) {
-    // ── SNR scale: −10 … 0 … +50 dB ──
-    scaleMarks = [
-      {f:0,    t:'−10'}, {f:0.167, t:'0' }, {f:0.333, t:'+10'},
-      {f:0.5,  t:'+20'}, {f:0.667, t:'+30'}, {f:0.833, t:'+40'},
-      {f:1.0,  t:'+50'}
-    ];
-    // −10→0 is 1/6 of arc, 0→+50 is 5/6
-    const zf = 1/6;
-    if (value <= -10) fraction = 0;
-    else if (value <= 0) fraction = zf * ((value + 10) / 10);
-    else fraction = zf + (5/6) * Math.min(1, value / 50);
-    arcColor  = value < 0 ? '#ff5030' : '#00d4c8';
-    labelText = 'SNR: ' + (value >= 0 ? '+' : '') + value + ' dB';
-
-  } else {
-    // ── OVR scale: 0 … 100% ──
-    scaleMarks = [
-      {f:0,    t:'0'  }, {f:0.25,  t:'25' }, {f:0.5,   t:'50' },
-      {f:0.75, t:'75' }, {f:1.0,   t:'100'}
-    ];
-    fraction  = Math.max(0, Math.min(1, value));
-    arcColor  = fraction > 0.7 ? '#ff5030' : '#f5a623';
-    labelText = 'OVR ' + (value * 100).toFixed(0) + '%';
-  }
-
-  fraction = Math.max(0, Math.min(1, fraction));
-
-  // Tick marks
-  scaleMarks.forEach((m, i) => {
-    const a  = Math.PI + Math.PI * m.f;
-    const r1 = R - 12;
-    ctx.strokeStyle = '#2a4060'; ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx + R  * Math.cos(a), cy + R  * Math.sin(a));
-    ctx.lineTo(cx + r1 * Math.cos(a), cy + r1 * Math.sin(a));
-    ctx.stroke();
-    // minor ticks between marks
-    if (i < scaleMarks.length - 1) {
-      const fmid = (m.f + scaleMarks[i+1].f) / 2;
-      const am   = Math.PI + Math.PI * fmid;
-      ctx.strokeStyle = '#1e2d3d'; ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx + R       * Math.cos(am), cy + R       * Math.sin(am));
-      ctx.lineTo(cx + (R - 7) * Math.cos(am), cy + (R - 7) * Math.sin(am));
-      ctx.stroke();
-    }
-    // label
-    const rl = R - 24;
-    const isOver = m.t.startsWith('+') && mode === 0;
-    ctx.fillStyle = isOver ? '#ff8844' : '#4a8aaa';
-    ctx.font = `bold ${m.t.length > 2 ? 8 : 9}px "JetBrains Mono"`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(m.t, cx + rl * Math.cos(Math.PI + Math.PI * m.f),
-                      cy + rl * Math.sin(Math.PI + Math.PI * m.f));
-  });
-
-  // Red-zone arc (top 33%)
-  if (mode === 0) {
-    ctx.strokeStyle = 'rgba(255,80,40,0.2)'; ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R - 5, Math.PI * 1.5, 2 * Math.PI);
-    ctx.stroke();
-  }
-
-  // Active arc
-  const angle = Math.PI + Math.PI * fraction;
-  ctx.strokeStyle = arcColor; ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, R - 5, Math.PI, angle);
-  ctx.stroke();
-
-  // Zero line for SNR
-  if (mode === 1) {
-    const zAngle = Math.PI + Math.PI * (1/6);
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1;
-    ctx.setLineDash([2,2]);
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + (R-5) * Math.cos(zAngle), cy + (R-5) * Math.sin(zAngle));
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  // Needle shadow
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(cx+1, cy+1);
-  ctx.lineTo(cx + (R-14)*Math.cos(angle)+1, cy + (R-14)*Math.sin(angle)+1);
-  ctx.stroke();
-
-  // Needle
-  ctx.strokeStyle = '#ff3030'; ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + (R-14)*Math.cos(angle), cy + (R-14)*Math.sin(angle));
-  ctx.stroke();
-
-  // Pivot
-  ctx.beginPath(); ctx.arc(cx, cy, 5, 0, 2*Math.PI);
-  ctx.fillStyle = '#243447'; ctx.fill();
-  ctx.strokeStyle = arcColor; ctx.lineWidth = 1; ctx.stroke();
-
-  // Value label
-  ctx.fillStyle = '#4a8aaa'; ctx.font = '10px "JetBrains Mono"';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillText(labelText, cx, H - 13);
-}
 // ── Floating S-meter toggle + drag ──
 (function(){
   const panel  = document.getElementById('smeter-float');

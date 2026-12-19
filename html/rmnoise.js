@@ -757,6 +757,7 @@ async function rmNoise_connect(username, password, filterNumber) {
     if (rmNoise.connecting || rmNoise.ready) return;
     rmNoise.connecting = true;
     rmNoise.filterNumber = filterNumber || 1;
+    const attempt = rmNoise.attempt = (rmNoise.attempt || 0) + 1;
 
     // [HB9VQQ] Phase 4b: AudioWorklet is initialised lazily from rmNoise_process()
     // on the first call after audio is flowing, so the AudioContext is guaranteed
@@ -803,6 +804,19 @@ async function rmNoise_connect(username, password, filterNumber) {
 
         // ── WebSocket signalling ───────────────────────────────────────────────
         await rmNoise_connectWS(webrtcToken.token, iceServers);
+
+        // The offer is sent, but the data channel may never open (ICE/TURN
+        // failure). Give up after 20 s so the user can retry.
+        setTimeout(() => {
+            if (attempt === rmNoise.attempt && rmNoise.connecting && !rmNoise.ready && rmNoise.enabled) {
+                rmNoise_log('Connection failed: data channel did not open (timeout)');
+                rmNoise_disconnect();
+                rmNoise_setStatus('Failed', 'red');
+                rmNoise.enabled = false;
+                rmNoise_updateButton();
+                rmNoise_syncCheckbox();
+            }
+        }, 20000);
 
     } catch (e) {
         console.error('[RMNoise] Connection error:', e);
@@ -891,6 +905,10 @@ async function rmNoise_connectWS(token, iceServers) {
             if (rmNoise.ready) {
                 rmNoise_log('WebSocket closed');
                 rmNoise_handleDisconnect();
+            } else {
+                // Closed before auth/setup finished: fail the connect attempt,
+                // otherwise 'connecting' stays true and no retry is possible.
+                reject(new Error('WebSocket closed during setup'));
             }
         };
     });

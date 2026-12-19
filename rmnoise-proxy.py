@@ -68,7 +68,7 @@ async def handle_options(request):
 def main():
     parser = argparse.ArgumentParser(description='RMNoise credentials proxy')
     parser.add_argument('--port', type=int, default=9374)
-    parser.add_argument('--host', default='0.0.0.0')
+    parser.add_argument('--host', default='127.0.0.1')  # HB9VQQ: only nginx needs it (was 0.0.0.0, open to the LAN)
     args = parser.parse_args()
 
     app = web.Application()

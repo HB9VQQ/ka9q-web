@@ -55,13 +55,22 @@ PCMPlayer.prototype.createContext = function() {
     window.rmNoiseAudioCtx = this.audioCtx;
     window.rmNoiseGainNode = this.gainNode;
     window._pcmPlayer = this;  // [HB9VQQ] exposed for toggleCompressor()
-    window._pcmPlayer = this;  // [HB9VQQ] expose for toggleCompressor()
 
     // [HB9VQQ] Phase 4b: if RMNoise is already enabled (reconnect after mode change),
     // initialise or reconnect the worklet to the new context/gainNode now.
     if (window.rmNoiseBridge && window.rmNoise_ensureWorklet) {
-        if (window.rmNoiseBridge.workletNode) {
-            try { window.rmNoiseBridge.workletNode.connect(this.gainNode); } catch (_wce) {}
+        // A worklet node belongs to the AudioContext it was created in. After a
+        // mode change the old context is closed, so drop the stale node and let
+        // a new one load in this context (otherwise audio stays silent).
+        var _wn = window.rmNoiseBridge.workletNode;
+        if (_wn && _wn.context !== this.audioCtx) {
+            try { _wn.disconnect(); } catch (_wde) {}
+            window.rmNoiseBridge.workletNode = null;
+            window.rmNoiseBridge.workletLoading = false;
+            _wn = null;
+        }
+        if (_wn) {
+            try { _wn.connect(this.gainNode); } catch (_wce) {}
         } else if (window.rmNoiseBridge.enabled) {
             window.rmNoise_ensureWorklet(this.audioCtx);
         }
@@ -128,6 +137,7 @@ PCMPlayer.prototype.isTypedArray = function(data) {
 };
 
 PCMPlayer.prototype.feed = function(data) {
+    if (this._destroyed) return;       // late packet after destroy(): samples is null
     if (!this.isTypedArray(data)) {
         console.log("feed: not typed array");
         return;
@@ -193,7 +203,8 @@ PCMPlayer.prototype.startRecording = function() {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        // Revoking right away can cancel the download in Firefox
+        setTimeout(function() { URL.revokeObjectURL(url); }, 10000);
 
         self._recordingChunks = null;
         self._recordingDest   = null;
@@ -212,7 +223,6 @@ PCMPlayer.prototype.stopRecording = function() {
 
 PCMPlayer.prototype.destroy = function() {
     this._destroyed = true;
-    if (window._pcmPlayer === this) window._pcmPlayer = null;
     if (window._pcmPlayer === this) window._pcmPlayer = null;  // [HB9VQQ] clear stale ref
 
     if (this._mediaRecorder && this._mediaRecorder.state !== 'inactive') {
@@ -234,8 +244,11 @@ PCMPlayer.prototype.flush = function() {
     if (window.rmNoiseBridge && window.rmNoiseBridge.enabled && this.option.channels === 1
             && !window.rmNoiseBridge.bypass) {
         if (window.rmNoiseBridge.workletNode) {
-            window.rmNoise_process(this.samples, this.option.sampleRate);
-            this.samples = new Float32Array(this.samples.length);
+            // null = RMNoise not connected (e.g. its server dropped us): keep the
+            // original audio instead of muting it while the worklet has nothing.
+            if (window.rmNoise_process(this.samples, this.option.sampleRate) !== null) {
+                this.samples = new Float32Array(this.samples.length);
+            }
         } else {
             var _rmResult = window.rmNoise_process(this.samples, this.option.sampleRate);
             if (_rmResult !== null) {

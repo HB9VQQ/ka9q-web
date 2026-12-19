@@ -326,6 +326,20 @@ document.addEventListener("DOMContentLoaded", function() {
         });
       }
     };
+    // spectrum.onKeypress only handles m, c, +/-, arrows, s, w, z, Space while
+    // spectrum.fullscreen is true. This override never set it, so those keys
+    // did nothing. Track the real state (also covers Esc) and give the
+    // waterfall keyboard focus, where onKeypress listens.
+    document.addEventListener('fullscreenchange', function() {
+      var on = !!document.fullscreenElement;
+      spectrum.fullscreen = on;
+      if (on) {
+        var wf = document.getElementById('waterfall');
+        if (wf) wf.focus();
+      } else if (spectrum.paused) {
+        try { spectrum.togglePaused(); } catch (e) {}   // as upstream: resume live view on exit
+      }
+    });
   }
   doOverride();
 })();

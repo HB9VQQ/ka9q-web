@@ -1737,7 +1737,7 @@ function setDefaultSettings() {
   spectrum.maxHold = true;
   document.getElementById("max_hold").checked = spectrum.maxHold;
   spectrum.paused = false;
-  spectrum.decay = 1;
+  spectrum.decay = 1.01; // HB9VQQ: was 1, which is not in the Decay list (dropdown showed blank); 1.01 is the HTML default
   spectrum.cursor_active = false;
   document.getElementById("mode").value = defMode;
   target_preset = defMode;
@@ -1823,6 +1823,7 @@ function loadSettings() {
   document.getElementById("max_hold").checked = spectrum.maxHold;
   spectrum.paused = (localStorage.getItem("paused") == "true");
   spectrum.decay = parseFloat(localStorage.getItem("decay"));
+  if (!['9999', '1.001', '1.01', '1.1'].includes(String(spectrum.decay))) spectrum.decay = 1.01; // HB9VQQ: old saved 1 / NaN
   spectrum.cursor_active = (localStorage.getItem("cursor_active") == "true");
   document.getElementById("mode").value = localStorage.getItem("preset");
   const savedBandCat = localStorage.getItem("band_category");

@@ -412,6 +412,8 @@ function Spectrum(id, options) {
                 let snapped_freq = Math.round(freq_khz / step) * step * 1000;
                 if (!spectrum.checkFrequencyIsValid(snapped_freq)) {
                     console.warn("Snapped frequency is out of range: " + snapped_freq);
+                    // HB9VQQ: reset drag state too, it stayed "dragging" (grab cursor) after this return
+                    isDragging = false; dragStarted = false; pendingFreqHz = null;
                     return;
                 }
                 spectrum.setFrequency(snapped_freq);
@@ -840,15 +842,7 @@ Spectrum.prototype.drawSpectrum = function(bins) {
         this.freezeMinMax = false;
     }
  
-    // Draw maxhold
-    if ((this.maxHold) && (true == document.getElementById("check_max").checked)) {
-        this.ctx.fillStyle = "none";
-        this.drawFFT(this.binsMax,"#ffff00");
-    }
-
-
-
-    // Draw maxhold
+    // Draw maxhold (HB9VQQ: was drawn twice per frame)
     if ((this.maxHold) && (true == document.getElementById("check_max").checked)) {
         this.ctx.fillStyle = "none";
         this.drawFFT(this.binsMax,"#ffff00");
@@ -1583,6 +1577,13 @@ Spectrum.prototype.setMaxHold = function(maxhold) {
     this.binsMax = undefined;   // Clear the max hold bins when toggling max hold (for Glenn wdr)
     this.binsMin = undefined;
     this.saveSettings();
+}
+
+// HB9VQQ: the 'm' key (fullscreen) called toggleMaxHold(), which did not exist -> TypeError
+Spectrum.prototype.toggleMaxHold = function() {
+    this.setMaxHold(!this.maxHold);
+    var cb = document.getElementById("max_hold");
+    if (cb) cb.checked = this.maxHold;
 }
 
 Spectrum.prototype.saveSettings = function() {

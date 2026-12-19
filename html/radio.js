@@ -113,6 +113,7 @@
       }
 
       function on_ws_open() {
+        _wsReconnectDelay = 1000; _wsBanner(null); // HB9VQQ: reconnect succeeded
         // get the SSRC
         ws.send("S:");
         // default to 20 Mtr band
@@ -211,9 +212,58 @@
         }
       }
       
-      function on_ws_close(evt) {
-         console.log("WebSocket closed:", evt);
+// ── HB9VQQ BEGIN: WebSocket auto-reconnect with status banner ──
+      var _wsReconnectDelay = 1000;   // ms, doubles per failed attempt up to 30 s
+      var _wsReconnectTimer = null;
+      var _pageUnloading = false;
+      window.addEventListener('beforeunload', function() { _pageUnloading = true; });
+
+      function connectWebSocket() {
+        ws = new WebSocket(
+            (window.location.protocol == 'https:' ? 'wss://' : 'ws://') +
+            window.location.host
+        );
+        ws.onmessage = on_ws_message;
+        ws.onopen = on_ws_open;
+        ws.onclose = on_ws_close;
+        ws.binaryType = "arraybuffer";
+        ws.onerror = on_ws_error;
       }
+
+      function _wsBanner(text) {
+        var b = document.getElementById('ws-status-banner');
+        if (!text) { if (b) b.style.display = 'none'; return; }
+        if (!b) {
+          b = document.createElement('div');
+          b.id = 'ws-status-banner';
+          b.style.cssText = 'position:fixed;top:40px;left:50%;transform:translateX(-50%);z-index:10000;' +
+            'background:#3a1010;color:#ffb0b0;border:1px solid #ff5050;border-radius:4px;' +
+            'padding:6px 14px;font:13px monospace;box-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none';
+          document.body.appendChild(b);
+        }
+        b.textContent = text;
+        b.style.display = '';
+      }
+
+      function on_ws_close(evt) {
+        console.log("WebSocket closed:", evt);
+        if (_pageUnloading || _wsReconnectTimer) return;
+        // Remember the current state so on_ws_open restores it on the new connection
+        if (isFinite(frequencyHz) && frequencyHz > 0) target_frequency = frequencyHz;
+        if (isFinite(centerHz) && centerHz > 0) target_center = centerHz;
+        var m = document.getElementById('mode'); if (m && m.value) target_preset = m.value;
+        var z = parseInt(document.getElementById('zoom_level').value); if (isFinite(z)) target_zoom_level = z;
+        var btn = document.getElementById('audio_button');
+        window._resumeAudioAfterReconnect = !!(btn && btn.value === 'STOP');
+        _wsBanner('Connection to receiver lost \u2014 reconnecting in ' + Math.round(_wsReconnectDelay / 1000) + ' s \u2026');
+        _wsReconnectTimer = setTimeout(function() {
+          _wsReconnectTimer = null;
+          _wsReconnectDelay = Math.min(_wsReconnectDelay * 2, 30000);
+          _wsBanner('Reconnecting \u2026');
+          connectWebSocket();
+        }, _wsReconnectDelay);
+      }
+// ── HB9VQQ END: WebSocket auto-reconnect ──
     
       async function on_ws_message(evt) {
         if(typeof evt.data === 'string') {
@@ -223,6 +273,11 @@
           let args=temp.split(":");
           if(args[0]=='S') { // get our ssrc
             ssrc=parseInt(args[1]);
+            // HB9VQQ: audio was on before a reconnect — restart it with the new SSRC
+            if (window._resumeAudioAfterReconnect) {
+              window._resumeAudioAfterReconnect = false;
+              ws.send("A:START:" + ssrc.toString());
+            }
           }
         } else if(evt.data instanceof ArrayBuffer) {
           var data = evt.data;
@@ -345,9 +400,11 @@
               spectrum.setFrequency(frequencyHz);
               spectrum.bins = binCount;
 // ── HB9VQQ BEGIN: restore saved center/frequency for first N WS packets after init ──
+// HB9VQQ: only the frequency is overridden. The center is no longer forced to the tuned
+// frequency: on_ws_open sends Z:c:<saved center>, the server applies it, and the
+// center it reports always matches the spectrum data (no misaligned view).
               if (window._restoreCenterPackets > 0 && isFinite(window._restoreFreqHz) && window._restoreFreqHz > 0) {
                 window._restoreCenterPackets--;
-                spectrum.setCenterHz(window._restoreFreqHz);
                 spectrum.setFrequency(window._restoreFreqHz);
               }
 // ── HB9VQQ END: restore saved center/frequency for first N WS packets after init ──
@@ -492,15 +549,7 @@
 
         //msg=document.getElementById('msg');
         //msg.focus();
-        ws=new WebSocket(
-            (window.location.protocol == 'https:' ? 'wss://' : 'ws://') +
-            window.location.host
-        );
-        ws.onmessage=on_ws_message;
-        ws.onopen=on_ws_open;
-        ws.onclose=on_ws_close;
-        ws.binaryType = "arraybuffer";
-        ws.onerror = on_ws_error;
+        connectWebSocket(); // HB9VQQ: shared with auto-reconnect
         document.getElementById('waterfall').addEventListener("wheel", onWheel, {passive: false});
 // HB9VQQ: add panner_control to mouse-wheel adjustable controls
         ['waterfall_max_range','waterfall_min_range','zoom_level','volume_control','panner_control'].forEach(function(id) {

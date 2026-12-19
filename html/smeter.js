@@ -60,6 +60,10 @@ function createUpdateSMeter() {
             SignalToNoiseRatio = power2dB(spnovernp - 1);
         else
             SignalToNoiseRatio = -100;  // Avoid calling power2dB with a negative number
+        // Zero noise power or zero signal gives Infinity/NaN; that would stick in
+        // the smoothed (EMA) value forever, so treat it as no SNR.
+        if (!isFinite(SignalToNoiseRatio))
+            SignalToNoiseRatio = -100;
 
         // clear Canvas 
         ctx.clearRect(0, 0, cWidth, cHeight);
@@ -306,6 +310,8 @@ let _smoothedSignal = null;
 let _smoothedSNR = null;
 const _SMOOTH = 0.2; // EMA factor: lower = smoother
 function drawAnalogSMeter(signalStrength, snr) {
+    // power 0 gives -Infinity dBm; keep it out of the EMA, or the needle sticks for good
+    if (!isFinite(signalStrength)) signalStrength = (_smoothedSignal !== null) ? _smoothedSignal : -127;
     _smoothedSignal = (_smoothedSignal === null) ? signalStrength : _smoothedSignal * (1 - _SMOOTH) + signalStrength * _SMOOTH;
     signalStrength = _smoothedSignal;
     snr = (snr !== null && snr > 0) ? snr : -1;
@@ -428,6 +434,7 @@ function setSMeterMode(mode) {
 
 function drawDigitalSMeter(signal, snr) {
     // Apply same smoothing as analog meter
+    if (!isFinite(signal)) signal = (_smoothedSignal !== null) ? _smoothedSignal : -127;
     _smoothedSignal = (_smoothedSignal === null) ? signal : _smoothedSignal * (1 - _SMOOTH) + signal * _SMOOTH;
     signal = _smoothedSignal;
     snr = (snr !== null && snr > 0) ? snr : -1;

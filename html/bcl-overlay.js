@@ -209,11 +209,15 @@
     }
     window.addEventListener('resize', () => { syncSize(); draw(); });
 
-    let lastStart = null, lastSpan = null;
+    let lastStart = null, lastSpan = null, lastMin = null;
     setInterval(() => {
-      if (_spectrum.start_freq !== lastStart || _spectrum.spanHz !== lastSpan) {
+      // Also redraw once a minute while the on-air filter is on, so stations
+      // that start or stop transmitting appear/disappear without retuning.
+      const curMin = filterActive() ? Math.floor(Date.now() / 60000) : null;
+      if (_spectrum.start_freq !== lastStart || _spectrum.spanHz !== lastSpan || curMin !== lastMin) {
         lastStart = _spectrum.start_freq;
         lastSpan  = _spectrum.spanHz;
+        lastMin   = curMin;
         draw();
       }
     }, 500);

@@ -393,6 +393,10 @@
 // span from the server's first packet (e.g. 32.4 MHz) a 14.185 MHz center was
 // clamped to 16.2 MHz; later packets carry the same center, so no update fixed it:
 // no frequency scale, "Tuned <-", waterfall shown at the wrong place.
+// Take the server center first WITHOUT clamping, so setSpanHz()'s zoom-in check
+// ("tuned frequency fell out of view -> send Z:c:<freq>") judges the new window and
+// not the stale one (that check recentered on the tuned frequency after F5).
+              if (!spectrum._leftDragging) spectrum.centerHz = centerHz;
               spectrum.setSpanHz(binWidthHz * binCount);
               if (!spectrum._leftDragging) {
                 spectrum.setCenterHz(centerHz);

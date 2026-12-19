@@ -38,15 +38,20 @@ async def handle_credentials(request):
 
         # Step 2 — WebRTC token
         try:
-            resp = await session.post(RMNOISE_WEBRTC)
-            webrtc_token = await resp.json()
+            # rmnoise.com (Caddy) answers 403 to a POST without body/Content-Type
+            resp = await session.post(RMNOISE_WEBRTC, json={})
+            if resp.status != 200:
+                return web.json_response({'ok': False, 'error': f'WebRTC token HTTP {resp.status}'})
+            webrtc_token = await resp.json(content_type=None)
         except Exception as e:
             return web.json_response({'ok': False, 'error': f'WebRTC token error: {e}'})
 
         # Step 3 — TURN credentials
         try:
-            resp = await session.post(RMNOISE_TURN)
-            turn_creds = await resp.json()
+            resp = await session.post(RMNOISE_TURN, json={})
+            if resp.status != 200:
+                return web.json_response({'ok': False, 'error': f'TURN creds HTTP {resp.status}'})
+            turn_creds = await resp.json(content_type=None)
         except Exception as e:
             return web.json_response({'ok': False, 'error': f'TURN creds error: {e}'})
 

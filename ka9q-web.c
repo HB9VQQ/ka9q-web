@@ -27,6 +27,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdbool.h>
+#include <time.h>
 #include <stdio.h>
 //#include <stdlib.h>
 #include <bsd/stdlib.h>
@@ -76,6 +77,7 @@ struct session {
   float noise_density_audio;
   int zoom_index;
   char requested_preset[32];
+  time_t start;                 // connect time, for /users
   float bins_min_db;
   float bins_max_db;
   float bins_autorange_gain;
@@ -128,6 +130,8 @@ onion_connection_status stream_audio(void *data, onion_request * req,
                                           onion_response * res);
 static void *audio_thread(void *arg);
 onion_connection_status home(void *data, onion_request * req,
+                                          onion_response * res);
+onion_connection_status users(void *data, onion_request * req,
                                           onion_response * res);
 onion_connection_status status(void *data, onion_request * req,
                                           onion_response * res);
@@ -490,6 +494,7 @@ int main(int argc,char **argv) {
   onion_handler *pages = onion_handler_export_local_new(dirname);
   onion_handler_add(onion_url_to_handler(urls), pages);
   onion_url_add(urls, "status", status);
+  onion_url_add(urls, "users", users);
   onion_url_add(urls, "version.json", version);
   onion_url_add(urls, "^$", home);
 
@@ -499,9 +504,66 @@ int main(int argc,char **argv) {
   return 0;
 }
 
+// effective client of a request (X-Real-IP if set by a proxy)
+static const char *request_client(onion_request *req) {
+  const char *ip = onion_request_get_header(req, "X-Real-IP");
+  return ip ? ip : onion_request_get_client_description(req);
+}
+
+// only clients from private networks may see who is connected
+static bool is_private_client(const char *ip) {
+  if (ip == NULL) return false;
+  if (!strncmp(ip, "::ffff:", 7)) ip += 7;      // IPv4-mapped IPv6
+  if (!strcmp(ip, "localhost")) return true;
+  if (!strncmp(ip, "127.", 4) || !strncmp(ip, "10.", 3) || !strncmp(ip, "192.168.", 8) || !strcmp(ip, "::1"))
+    return true;
+  if (!strncmp(ip, "172.", 4)) { int b = atoi(ip + 4); return b >= 16 && b <= 31; }
+  return false;
+}
+
+// copy only harmless characters, so the JSON stays valid
+static void json_safe(char *dst, const char *src, size_t n) {
+  size_t j = 0;
+  for (size_t i = 0; src && src[i] && j + 1 < n; i++)
+    if (isalnum((unsigned char)src[i]) || strchr(".:-_", src[i])) dst[j++] = src[i];
+  dst[j] = 0;
+}
+
+// JSON list of connected users: [{"ip":..,"f":Hz,"m":mode,"t":seconds,"audio":0/1},..]
+onion_connection_status users(void *data, onion_request * req,
+                                          onion_response * res) {
+  if (!is_private_client(request_client(req))) {
+    onion_response_set_code(res, 403);
+    onion_response_write0(res, "forbidden");
+    return OCS_PROCESSED;
+  }
+  onion_response_set_header(res, "Content-Type", "application/json");
+  char text[512], ip[64], mode[32];
+  time_t now = time(NULL);
+  bool first = true;
+  onion_response_write0(res, "[");
+  pthread_mutex_lock(&session_mutex);
+  for (struct session *sp = sessions; sp != NULL; sp = sp->next) {
+    json_safe(ip, sp->client, sizeof(ip));
+    json_safe(mode, sp->requested_preset, sizeof(mode));
+    snprintf(text, sizeof(text), "%s{\"ip\":\"%s\",\"f\":%u,\"m\":\"%s\",\"t\":%ld,\"audio\":%d}",
+             first ? "" : ",", ip, sp->frequency, mode, (long)(now - sp->start), sp->audio_active ? 1 : 0);
+    onion_response_write0(res, text);
+    first = false;
+  }
+  pthread_mutex_unlock(&session_mutex);
+  onion_response_write0(res, "]\n");
+  return OCS_PROCESSED;
+}
+
 onion_connection_status status(void *data, onion_request * req,
                                           onion_response * res) {
     char text[1024];
+    if (!is_private_client(request_client(req))) {
+      onion_response_set_code(res, 403);
+      onion_response_write0(res, "forbidden");
+      return OCS_PROCESSED;
+    }
     onion_response_write0(res,
       "<!DOCTYPE html>"
       "<html>"
@@ -602,7 +664,10 @@ onion_connection_status home(void *data, onion_request * req,
   sp->bins_autorange_offset = -130;
   sp->bins_autorange_gain = 0.1;
   strlcpy(sp->requested_preset,"am",sizeof(sp->requested_preset));
-  strlcpy(sp->client,onion_request_get_client_description(req),sizeof(sp->client));
+  // behind a reverse proxy: take the real client IP from X-Real-IP
+  const char *real_ip = onion_request_get_header(req, "X-Real-IP");
+  strlcpy(sp->client, real_ip ? real_ip : onion_request_get_client_description(req), sizeof(sp->client));
+  sp->start = time(NULL);
   pthread_mutex_init(&sp->ws_mutex,NULL);
   pthread_mutex_init(&sp->spectrum_mutex,NULL);
   add_session(sp);

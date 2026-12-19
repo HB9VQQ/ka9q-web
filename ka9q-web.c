@@ -1021,13 +1021,18 @@ int extract_powers(float *power,int npower,uint64_t *time,double *freq,double *b
          break;
       sp->bins_max_db = -9e99;
       sp->bins_min_db = 9e99;
-      for(int i=0; i < l_count; i++){
-        power[i] = decode_float(cp,sizeof(float));
-        if (power[i] > sp->bins_max_db)
-          sp->bins_max_db = power[i];
-        if (power[i] < sp->bins_min_db)
-          sp->bins_min_db = power[i];
-        cp += sizeof(float);
+      // Walk the bins with a local pointer: cp is advanced by optlen after the
+      // switch, so advancing cp here as well skipped every TLV after BIN_DATA.
+      {
+        uint8_t const *bp = cp;
+        for(int i=0; i < l_count; i++){
+          power[i] = decode_float(bp,sizeof(float));
+          if (power[i] > sp->bins_max_db)
+            sp->bins_max_db = power[i];
+          if (power[i] < sp->bins_min_db)
+            sp->bins_min_db = power[i];
+          bp += sizeof(float);
+        }
       }
       sp->bins_min_db = (sp->bins_min_db == 0) ? -120 : 10.0 * log10(sp->bins_min_db);
       sp->bins_max_db = (sp->bins_max_db == 0) ? -120 : 10.0 * log10(sp->bins_max_db);

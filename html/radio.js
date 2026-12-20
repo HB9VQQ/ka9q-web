@@ -293,6 +293,13 @@
             if (window._resumeAudioAfterReconnect) {
               window._resumeAudioAfterReconnect = false;
               ws.send("A:START:" + ssrc.toString());
+            } else if (!window._audioAutoStarted) {
+              // HB9VQQ: audio on by default. The server streams right away; the browser
+              // only plays once the visitor has interacted with the page (autoplay
+              // policy), see _audioUnlock below.
+              window._audioAutoStarted = true;
+              var _ab = document.getElementById("audio_button");
+              if (_ab && _ab.value === "START") audio_start_stop();
             }
           }
         } else if(evt.data instanceof ArrayBuffer) {
@@ -1269,12 +1276,27 @@
         //console.log("Zoom control is inactive");
     }
 
+    // HB9VQQ: browsers start an AudioContext only after a user gesture. With audio on
+    // by default, resume it on the first click, tap or key press anywhere on the page.
+    function _audioUnlock() {
+      try { if (player && player.audioCtx) player.audioCtx.resume(); } catch (e) {}
+    }
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function(ev) {
+      document.addEventListener(ev, _audioUnlock, { capture: true, passive: true });
+    });
+
     async function audio_start_stop()
     {
         // ── HB9VQQ BEGIN: null guard — ws not ready yet ──
         if (!ws) { console.warn('audio_start_stop: ws not ready'); return; }
         // ── HB9VQQ END: null guard — ws not ready yet ──
         var btn = document.getElementById("audio_button");
+        // HB9VQQ: audio already runs (default on) but the browser has not allowed
+        // playback yet: this click is the first interaction, so just unlock it.
+        if (btn.value === "STOP" && player && player.audioCtx && player.audioCtx.state !== "running") {
+          _audioUnlock();
+          return;
+        }
         if(btn.value==="START") {
           btn.value = "STOP";
           btn.innerHTML = "Stop Audio";

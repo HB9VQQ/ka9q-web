@@ -240,6 +240,14 @@ PCMPlayer.prototype.destroy = function() {
 
 PCMPlayer.prototype.flush = function() {
     if (this._destroyed) return;       // [HB9VQQ] guard: interval may fire after destroy()
+    // [HB9VQQ] Audio is on by default, but until the visitor interacts the browser keeps
+    // the context suspended and currentTime stands still. Scheduling buffers then would
+    // queue up minutes of delay that play once it resumes: drop them instead.
+    if (this.audioCtx.state !== 'running') {
+        this.samples = new Float32Array();
+        this.startTime = this.audioCtx.currentTime;
+        return;
+    }
     // ── HB9VQQ BEGIN: rmnoise hook ──
     if (window.rmNoiseBridge && window.rmNoiseBridge.enabled && this.option.channels === 1
             && !window.rmNoiseBridge.bypass) {

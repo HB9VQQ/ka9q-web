@@ -37,6 +37,10 @@ const STATION_CONFIG = {
                 rotatorUrl: 'http://192.168.1.44/PstRotatorAz.htm' },
         9082: { name: 'Spiderbeam HD Yagi', type: 'directional', wanPort: 8082,
                 rotatorUrl: 'http://192.168.1.44/PstRotatorAz.htm' },
+        // LAN HTTPS via the local nginx on .22 (18081/18082)
+        18081: { name: 'Wellgood Loop',      type: 'omni',        wanPort: 8081 },
+        18082: { name: 'Spiderbeam HD Yagi', type: 'directional', wanPort: 8082,
+                 rotatorUrl: 'http://192.168.1.44/PstRotatorAz.htm' },
         // 80m homebrew vertical on ka9q-radio2 (.55): public via DMZ 8083, LAN 8084.
         // First visit opens 80m (LSB) instead of 20m.
         8083: { name: '80m homebrew vertical', type: 'omni', wanPort: 8083, defaultHz: 3715000 },

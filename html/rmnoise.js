@@ -300,7 +300,7 @@ const rmNoise = {
 
     // AI lookahead delay line for JS blend path (HTTP — no AudioWorklet).
     // Same compensation as ORIG_DELAY_48K in the worklet but at inputRate (12kHz).
-    // 300 samples @ 8kHz × (12000/8000) = 450 samples @ 12kHz = 37.5ms.
+    // (300 + 10 upsampler context) samples @ 8kHz × (12000/8000) = 465 samples @ 12kHz.
     origBlendDelay:   null,   // Float32Array delay line, lazy-init in rmNoise_blendFrame
 
     blendedBuf:       new Float32Array(0),
@@ -637,8 +637,11 @@ function rmNoise_blendFrame(frameNum, pcm8k_f32) {
     const rate = rmNoise.inputRate;
     const key  = Number(frameNum);
 
-    // Upsample denoised 8 kHz → inputRate using direct stateless Lanczos resampling.
-    const denoised = lanczosResample(pcm8k_f32, RM_RATE, rate);
+    // Upsample denoised 8 kHz → inputRate with context from the previous frame.
+    // Resampling each frame on its own distorts the frame edges (crackling at
+    // 20.8 clicks/s).  Delays the output by 10 samples @ 8kHz.
+    const denoised = rmNoise.upsampleOSB.goodFrame(
+        lanczosResample(rmNoise.upsampleOSB.addFrame(pcm8k_f32), RM_RATE, rate));
     const nFrame   = denoised.length;   // e.g. 576 at 12 kHz
 
     let blended;
@@ -651,14 +654,15 @@ function rmNoise_blendFrame(frameNum, pcm8k_f32) {
         rmNoise.origFrameMap.delete(key);
 
         if (origRaw) {
-            // Band-limit orig to 0–4kHz (round-trip downsample+upsample).
-            const origDown = lanczosResample(origRaw, rate, RM_RATE);
-            const origBL   = lanczosResample(origDown, RM_RATE, rate);
+            // origRaw is already band-limited by the 3kHz send-path LPF; resampling
+            // it per frame would only add clicks at the frame edges.
+            const origBL = origRaw;
 
-            // Apply AI lookahead delay: 300 samples @ 8kHz = 450 samples @ 12kHz = 37.5ms.
+            // Apply AI lookahead delay: 300 samples @ 8kHz = 450 samples @ 12kHz = 37.5ms,
+            // plus the 10 samples @ 8kHz of the denoised upsampler above.
             // The AI model has a built-in 300-sample lookahead @ 8kHz — without this delay
             // orig is 37.5ms ahead of denoised, producing audible echo at that delay.
-            const delaySamples = Math.round(300 * rate / RM_RATE);  // 450 @ 12kHz
+            const delaySamples = Math.round((300 + 10) * rate / RM_RATE);  // 465 @ 12kHz
             if (!rmNoise.origBlendDelay || rmNoise.origBlendDelay.length !== delaySamples) {
                 rmNoise.origBlendDelay = new Float32Array(delaySamples);
             }

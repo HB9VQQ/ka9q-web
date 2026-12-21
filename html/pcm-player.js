@@ -98,6 +98,10 @@ PCMPlayer.prototype.createContext = function() {
         this._enableCompressor();
     }
 
+    // [HB9VQQ] Automatic equalizer, off by default: gainNode → AutoEQ → panner
+    this._eq = null;
+    if (localStorage.getItem('autoEqEnabled') === '1') this._enableAutoEq();
+
     this.startTime = this.audioCtx.currentTime;
 };
 
@@ -126,6 +130,32 @@ PCMPlayer.prototype.setCompressor = function(enabled) {
         this._disableCompressor();
     }
     localStorage.setItem('compressorEnabled', enabled ? '1' : '0');
+};
+
+// [HB9VQQ] Insert / remove the automatic equalizer between gainNode and panner
+PCMPlayer.prototype._enableAutoEq = function() {
+    if (this._eq || !window.AutoEQ || this.option.channels !== 1) return;
+    this._eq = new AutoEQ(this.audioCtx);
+    this.gainNode.disconnect(this._pannerNode);
+    this.gainNode.connect(this._eq.input);
+    this._eq.output.connect(this._pannerNode);
+    this._eq.start();
+};
+
+PCMPlayer.prototype._disableAutoEq = function() {
+    if (!this._eq) return;
+    this._eq.stop();
+    this.gainNode.disconnect(this._eq.input);
+    this._eq.output.disconnect();
+    this.gainNode.connect(this._pannerNode);
+    this._eq = null;
+};
+
+// [HB9VQQ] Toggle automatic equalizer on/off
+PCMPlayer.prototype.setAutoEq = function(enabled) {
+    if (this._destroyed) return;
+    if (enabled) this._enableAutoEq(); else this._disableAutoEq();
+    localStorage.setItem('autoEqEnabled', enabled ? '1' : '0');
 };
 
 PCMPlayer.prototype.resume = function() {
@@ -233,6 +263,7 @@ PCMPlayer.prototype.destroy = function() {
         clearInterval(this.interval);
         this.interval = null;
     }
+    if (this._eq) { this._eq.stop(); this._eq = null; }
     this.samples = null;
     this.audioCtx.close();
     this.audioCtx = null;

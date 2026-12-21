@@ -95,6 +95,7 @@ int init_connections(const char *multicast_group);
 extern int init_control(struct session *sp);
 extern void control_set_frequency(struct session *sp,char *str);
 extern void control_set_mode(struct session *sp,char *str);
+void control_set_filter_edges(struct session *sp,char const *str);
 int init_demod(struct channel *channel);
 void control_get_powers(struct session *sp,float frequency,int bins,float bin_bw);
 void stop_spectrum_stream(struct session *sp);
@@ -417,6 +418,11 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
       case 'm':
         control_set_mode(sp,arg);
         control_poll(sp);
+        break;
+      case 'E':
+      case 'e':
+        // HB9VQQ: filter edges "e:<low>:<high>" in Hz; the client always sent this, but nobody listened
+        control_set_filter_edges(sp,arg);
         break;
       case 'Z':
       case 'z':
@@ -908,6 +914,31 @@ void control_set_mode(struct session *sp,char *str) {
     }
     pthread_mutex_unlock(&ctl_mutex);
   }
+}
+
+// HB9VQQ: set the passband of the demodulator, "<low>:<high>" in Hz relative to the dial
+void control_set_filter_edges(struct session *sp,char const *str) {
+  uint8_t cmdbuffer[PKTSIZE];
+  uint8_t *bp = cmdbuffer;
+  float low, high;
+
+  if (sscanf(str,"%f:%f",&low,&high) != 2 || !isfinite(low) || !isfinite(high))
+    return;
+  if (low >= high || low < -6000 || high > 6000) // audio is sent at 12 kHz
+    return;
+
+  *bp++ = CMD; // Command
+  encode_float(&bp,LOW_EDGE,low);
+  encode_float(&bp,HIGH_EDGE,high);
+  encode_int(&bp,OUTPUT_SSRC,sp->ssrc); // Specific SSRC
+  encode_int(&bp,COMMAND_TAG,arc4random()); // Append a command tag
+  encode_eol(&bp);
+  int const command_len = bp - cmdbuffer;
+  pthread_mutex_lock(&ctl_mutex);
+  if(send(Ctl_fd, cmdbuffer, command_len, 0) != command_len){
+    fprintf(stderr,"command send error: %s\n",strerror(errno));
+  }
+  pthread_mutex_unlock(&ctl_mutex);
 }
 
 void stop_spectrum_stream(struct session *sp) {

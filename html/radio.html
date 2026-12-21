@@ -11,7 +11,6 @@
 <script src="auto-notch.js"></script>
 <script src="pcm-player.js"></script>
 <script src="radio.js"></script>
-<script src="auto-width.js"></script>
 <script src="smeter.js" defer></script>
 <script src="dx-cluster.js"></script>
 <script src="bcl-overlay.js"></script>
@@ -478,7 +477,6 @@ input[type=range]::-webkit-slider-thumb {
     <span style="color:var(--rule2);font-size:10px">↔</span>
     <input id="filterHighInput" type="number" class="num-inp" step="100" value="1500"  title="Filter high edge Hz" style="width:66px !important">
     <button id="edge_button" class="cbtn" onclick="sendFilterEdges()" style="padding:2px 6px;margin-left:2px" title="Send filter edges">Edge</button>
-    <button id="autowidth-btn" class="cbtn" onclick="toggleAutoWidth()" style="padding:2px 6px;margin-left:2px">Auto</button>
   </div>
 
   <div class="fs">
@@ -1189,30 +1187,6 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- ── HB9VQQ END: compressor toggle ── -->
-
-<!-- ── HB9VQQ BEGIN: auto filter width toggle ── -->
-<script>
-function updateAutoWidthButton() {
-    var btn = document.getElementById('autowidth-btn');
-    if (!btn) return;
-    var on = window.autoWidth.enabled, e = window.autoWidth.narrowed;
-    btn.style.background = e ? '#7a5a00' : on ? '#2d5a27' : '';
-    btn.style.color = e ? '#ffd966' : on ? '#7fff6e' : '';
-    btn.title = !on ? 'Auto width — narrows the USB/LSB filter while a neighbour interferes'
-        : 'Auto width ON — click to disable\n' + (e ? 'Narrowed to ' + e.low + '–' + e.high + ' Hz' : 'No interference at the moment');
-}
-function toggleAutoWidth() {
-    if (window.autoWidth.enabled) window.autoWidth.stop(); else window.autoWidth.start();
-    localStorage.setItem('autoWidthEnabled', window.autoWidth.enabled ? '1' : '0');
-    updateAutoWidthButton();
-}
-window.addEventListener('load', function() {
-    if (localStorage.getItem('autoWidthEnabled') === '1') window.autoWidth.start();
-    updateAutoWidthButton();
-    setInterval(updateAutoWidthButton, 500);
-});
-</script>
-<!-- ── HB9VQQ END: auto filter width toggle ── -->
 
 <!-- ── HB9VQQ BEGIN: auto notch toggle ── -->
 <script>

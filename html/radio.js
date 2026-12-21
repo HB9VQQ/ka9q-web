@@ -1288,8 +1288,15 @@
 
     // HB9VQQ: browsers start an AudioContext only after a user gesture. With audio on
     // by default, resume it on the first click, tap or key press anywhere on the page.
+    // _audioUnlockGesture: the gesture in progress is the one that unlocked playback.
+    let _audioUnlockGesture = false;
     function _audioUnlock() {
-      try { if (player && player.audioCtx) player.audioCtx.resume(); } catch (e) {}
+      try {
+        if (player && player.audioCtx) {
+          _audioUnlockGesture = player.audioCtx.state !== 'running';
+          player.audioCtx.resume();
+        }
+      } catch (e) {}
     }
     ['pointerdown', 'touchstart', 'keydown'].forEach(function(ev) {
       document.addEventListener(ev, _audioUnlock, { capture: true, passive: true });
@@ -1302,9 +1309,13 @@
         // ── HB9VQQ END: null guard — ws not ready yet ──
         var btn = document.getElementById("audio_button");
         // HB9VQQ: audio already runs (default on) but the browser has not allowed
-        // playback yet: this click is the first interaction, so just unlock it.
-        if (btn.value === "STOP" && player && player.audioCtx && player.audioCtx.state !== "running") {
-          _audioUnlock();
+        // playback yet: this click is the first interaction, so just unlock it. Its
+        // pointerdown has already resumed the context, so the state alone may say "running".
+        const unlockedNow = _audioUnlockGesture;
+        _audioUnlockGesture = false;
+        if (btn.value === "STOP" && player && player.audioCtx
+            && (unlockedNow || player.audioCtx.state !== "running")) {
+          player.audioCtx.resume();
           return;
         }
         if(btn.value==="START") {

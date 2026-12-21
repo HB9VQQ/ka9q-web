@@ -35,6 +35,9 @@ const DELAY_8K   = 300;   // AI lookahead in 8kHz samples (from their delaySampl
 const DELAY_UPSAMPLE_LOOKAHEAD = 10;  // from their upsampleLookaheadSamples
 // orig delay at 48kHz = (DELAY_8K + DELAY_UPSAMPLE_LOOKAHEAD) * (48000/8000) = 1860 samples
 const ORIG_DELAY_48K = (DELAY_8K + DELAY_UPSAMPLE_LOOKAHEAD) * (48000 / DEN_RATE);  // 1860
+// LinearUpsampler delays by one input sample: 6 samples @ 48kHz for den, 4 for orig.
+// Delay orig by the difference so both stay aligned.
+const UPSAMPLER_SKEW_48K = 48000 / DEN_RATE - 48000 / INPUT_RATE;  // 2
 
 /**
  * LookaheadDelay — delays a stream by a fixed number of samples.
@@ -71,6 +74,42 @@ class LookaheadDelay {
     }
 }
 
+/**
+ * LinearUpsampler — linear interpolation that is continuous across frames.
+ *
+ * Keeps the last input sample and the fractional read position between calls.
+ * Interpolating each frame on its own has no right-hand neighbour for the last
+ * input sample; treating it as 0 pulled the signal towards zero at the end of
+ * every 48 ms frame, audible as crackling at 20.8 clicks/s.
+ * Costs one input sample of delay.
+ */
+class LinearUpsampler {
+    constructor(ratio) {
+        this.ratio = ratio;   // input rate / output rate
+        this.last  = 0;       // last input sample of the previous frame
+        this.pos   = 0;       // read position; 0 = this.last, 1 = input[0]
+    }
+
+    process(input) {
+        const inLen  = input.length;
+        const outLen = Math.max(0, Math.ceil((inLen - this.pos) / this.ratio - 1e-6));
+        const out    = new Float32Array(outLen);
+
+        for (let i = 0; i < outLen; i++) {
+            const pos  = this.pos + i * this.ratio;
+            const idx  = Math.min(Math.floor(pos), inLen - 1);
+            const frac = pos - idx;
+            const a    = idx === 0 ? this.last : input[idx - 1];
+            out[i] = a + frac * (input[idx] - a);
+        }
+
+        // max(): rounding may leave a tiny negative position, which would index input[-1..]
+        this.pos = Math.max(0, this.pos + outLen * this.ratio - inLen);
+        if (inLen > 0) this.last = input[inLen - 1];
+        return out;
+    }
+}
+
 class RMNoiseProcessor extends AudioWorkletProcessor {
     constructor() {
         super();
@@ -87,13 +126,13 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
         // Resampling ratios
         // orig: INPUT_RATE (12kHz) → sampleRate (48kHz), ratio = 12000/48000 = 0.25
         // den:  DEN_RATE   (8kHz)  → sampleRate (48kHz), ratio = 8000/48000  = 0.1667
-        this._ratio    = INPUT_RATE / sampleRate;   // orig: 12kHz → 48kHz
-        this._ratioDen = DEN_RATE   / sampleRate;   // den:   8kHz → 48kHz
+        this._origUp = new LinearUpsampler(INPUT_RATE / sampleRate);   // orig: 12kHz → 48kHz
+        this._denUp  = new LinearUpsampler(DEN_RATE   / sampleRate);   // den:   8kHz → 48kHz
 
         // AI lookahead compensation: delay orig by ORIG_DELAY_48K samples (1860 @ 48kHz)
         // to match the AI model's built-in lookahead of 300 samples @ 8kHz.
         // Without this, orig is 37.5ms ahead of denoised → echo at exactly 37.5ms.
-        this._origDelay = new LookaheadDelay(ORIG_DELAY_48K);
+        this._origDelay = new LookaheadDelay(ORIG_DELAY_48K + UPSAMPLER_SKEW_48K);
 
         // Mix state
         this._mix    = 1.0;    // 0.0 = all original, 1.0 = all denoised
@@ -134,7 +173,9 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
                 this._origOut = new Float32Array(0);
                 this._denOut  = new Float32Array(0);
                 this._primed  = false;
-                this._origDelay = new LookaheadDelay(ORIG_DELAY_48K);
+                this._origUp = new LinearUpsampler(INPUT_RATE / sampleRate);
+                this._denUp  = new LinearUpsampler(DEN_RATE   / sampleRate);
+                this._origDelay = new LookaheadDelay(ORIG_DELAY_48K + UPSAMPLER_SKEW_48K);
                 break;
 
             case 'debug':
@@ -171,8 +212,8 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
             this._denMap.delete(fn);
 
             // Upsample den (8kHz→48kHz) and orig (12kHz→48kHz) using separate ratios
-            const denUp  = this._upsampleDen(den);
-            const origUp = this._upsample(orig);
+            const denUp  = this._denUp.process(den);
+            const origUp = this._origUp.process(orig);
 
             // Apply AI lookahead delay to orig: 1860 samples @ 48kHz = 38.75ms.
             // Compensates for the AI model's built-in 300-sample lookahead @ 8kHz
@@ -201,49 +242,6 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
             const stale = this._denMap.keys().next().value;
             this._denMap.delete(stale);
         }
-    }
-
-    // ── Linear-interpolation upsampler: INPUT_RATE → AudioContext rate ─────────
-    //
-    // Stateless per-frame linear interpolation.  Sufficient quality for voice
-    // at the target use case (SSB/CW, 12 kHz → 48 kHz upsampling).
-
-    _upsample(input) {
-        const ratio  = this._ratio;
-        const outLen = Math.round(input.length / ratio);
-        const out    = new Float32Array(outLen);
-        const inLen  = input.length;
-
-        for (let i = 0; i < outLen; i++) {
-            const pos  = i * ratio;
-            const idx  = Math.floor(pos);
-            const frac = pos - idx;
-            const a    = idx     < inLen ? input[idx]     : 0.0;
-            const b    = idx + 1 < inLen ? input[idx + 1] : 0.0;
-            out[i] = a + frac * (b - a);
-        }
-        return out;
-    }
-
-    // Upsample den from DEN_RATE (8kHz) → sampleRate (48kHz).
-    // Uses _ratioDen (= 8000/48000) instead of _ratio (= 12000/48000).
-    // Keeps den on a single resampling step, avoiding the group-delay mismatch
-    // that arose from the intermediate 8kHz→12kHz Lanczos step in dc.onmessage.
-    _upsampleDen(input) {
-        const ratio  = this._ratioDen;
-        const outLen = Math.round(input.length / ratio);
-        const out    = new Float32Array(outLen);
-        const inLen  = input.length;
-
-        for (let i = 0; i < outLen; i++) {
-            const pos  = i * ratio;
-            const idx  = Math.floor(pos);
-            const frac = pos - idx;
-            const a    = idx     < inLen ? input[idx]     : 0.0;
-            const b    = idx + 1 < inLen ? input[idx + 1] : 0.0;
-            out[i] = a + frac * (b - a);
-        }
-        return out;
     }
 
     // ── Real-time audio output ─────────────────────────────────────────────────

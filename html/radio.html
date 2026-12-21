@@ -8,6 +8,7 @@
 <script src="colormap.js"></script>
 <script src="spectrum.js"></script>
 <script src="auto-eq.js"></script>
+<script src="auto-notch.js"></script>
 <script src="pcm-player.js"></script>
 <script src="radio.js"></script>
 <script src="smeter.js" defer></script>
@@ -619,6 +620,7 @@ input[type=range]::-webkit-slider-thumb {
       <button id="rmn-quick-toggle" class="cbtn" title="RMNoise AI Denoising Settings"
               style="background:#6f42c1;padding:3px 8px">🤖 RMN</button>
       <!-- ── HB9VQQ END: rmnoise buttons ── -->
+      <button class="cbtn" id="toggleRecording" onclick="toggleAudioRecording()" style="padding:3px 8px">⏺ Record</button>
     </div>
     <div class="crow">
       <span class="lbl">Vol</span>
@@ -634,13 +636,13 @@ input[type=range]::-webkit-slider-thumb {
       <button id="compress-btn" class="cbtn" title="Dynamic range compression — levels weak and strong signals"
               onclick="toggleCompressor()" style="padding:3px 8px">&#128266; Compress</button>
       <!-- ── HB9VQQ END: compressor button ── -->
+      <button id="autonotch-btn" class="cbtn" onclick="toggleAutoNotch()" style="padding:3px 8px">Notch</button>
       <button id="autoeq-btn" class="cbtn" title="Auto EQ — cuts excessive bass and balances the voice of each station"
               onclick="toggleAutoEq()" style="padding:3px 8px">EQ</button>
       <input type="range" id="autoeq-tone" min="-8" max="8" step="1" value="0"
              style="width:50px;margin-right:0;display:none" title="Tone: darker ↔ brighter (double-click: neutral)"
              oninput="if (window._pcmPlayer) window._pcmPlayer.setAutoEqTone(this.value)"
              ondblclick="this.value = 0; this.oninput()">
-      <button class="cbtn" id="toggleRecording" onclick="toggleAudioRecording()" style="padding:3px 8px">⏺ Record</button>
     </div>
   </div>
 
@@ -1185,6 +1187,33 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- ── HB9VQQ END: compressor toggle ── -->
+
+<!-- ── HB9VQQ BEGIN: auto notch toggle ── -->
+<script>
+function updateAutoNotchButton() {
+    var btn = document.getElementById('autonotch-btn');
+    if (!btn) return;
+    var on = localStorage.getItem('autoNotchEnabled') === '1';
+    btn.style.background = on ? '#2d5a27' : '';
+    btn.style.color = on ? '#7fff6e' : '';
+    var n = on && window._pcmPlayer && window._pcmPlayer._notch;
+    var tones = n ? n.tones.map(function(f) { return f.toFixed(0) + ' Hz'; }).join(', ') : '';
+    btn.title = !on ? 'Auto notch — removes steady whistles and carriers from voice (turn off for digital modes)'
+        : 'Auto notch ON — click to disable\n' + (tones ? 'Removing: ' + tones : 'No steady tone at the moment');
+}
+function toggleAutoNotch() {
+    var p = window._pcmPlayer;
+    if (!p) return;
+    p.setAutoNotch(localStorage.getItem('autoNotchEnabled') !== '1');
+    updateAutoNotchButton();
+}
+window.addEventListener('load', function() {
+    updateAutoNotchButton();
+    // Refresh the tones shown in the tooltip
+    document.getElementById('autonotch-btn').addEventListener('mouseenter', updateAutoNotchButton);
+});
+</script>
+<!-- ── HB9VQQ END: auto notch toggle ── -->
 
 <!-- ── HB9VQQ BEGIN: auto EQ toggle ── -->
 <script>

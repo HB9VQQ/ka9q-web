@@ -64,6 +64,13 @@
 * Slider next to the button (while EQ is on): darker ↔ brighter, to taste
 * Works after RMNoise and before the compressor; inactive in CW and IQ
 
+### Automatic notch (`auto-notch.js`)
+
+* **Removes steady whistles and carriers** (tuning stations, heterodynes) — up to four tones at once, about 0.7 s after they start
+* Voice stays untouched: only a 60 Hz wide slot at the tone is removed
+* "Notch" button in the Audio panel, off by default, state remembered; tooltip shows the tones being removed
+* Inactive in CW and IQ; turn it off when listening to digital modes in USB
+
 ### BCL/SWL broadcast listener features
 
 * **Broadcast band plan** — LW (216 kHz), MW (1000 kHz), 120M–11M (16 bands total)
@@ -212,6 +219,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/ka9q-rmnoise-worklet.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/pcm-player.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/auto-eq.js` | `/usr/local/share/ka9q-web/html/` |
+| `html/auto-notch.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-ui.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-init.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |

@@ -136,6 +136,7 @@ PCMPlayer.prototype.setCompressor = function(enabled) {
 PCMPlayer.prototype._enableAutoEq = function() {
     if (this._eq || !window.AutoEQ || this.option.channels !== 1) return;
     this._eq = new AutoEQ(this.audioCtx);
+    this._eq.setTone(localStorage.getItem('autoEqTone'));
     this.gainNode.disconnect(this._pannerNode);
     this.gainNode.connect(this._eq.input);
     this._eq.output.connect(this._pannerNode);
@@ -156,6 +157,12 @@ PCMPlayer.prototype.setAutoEq = function(enabled) {
     if (this._destroyed) return;
     if (enabled) this._enableAutoEq(); else this._disableAutoEq();
     localStorage.setItem('autoEqEnabled', enabled ? '1' : '0');
+};
+
+// [HB9VQQ] Tone of the automatic equalizer: negative = darker, positive = brighter
+PCMPlayer.prototype.setAutoEqTone = function(dB) {
+    if (this._eq) this._eq.setTone(dB);
+    localStorage.setItem('autoEqTone', dB);
 };
 
 PCMPlayer.prototype.resume = function() {

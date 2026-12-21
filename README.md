@@ -61,6 +61,7 @@
 * **Balances unbalanced station audio** — measures each voice and cuts excessive bass, raises missing treble slightly
 * A balanced voice passes unchanged; adapts to a new station within a few seconds of speech
 * "EQ" button in the Audio panel, off by default, state remembered; tooltip shows the current correction
+* Slider next to the button (while EQ is on): darker ↔ brighter, to taste
 * Works after RMNoise and before the compressor; inactive in CW and IQ
 
 ### BCL/SWL broadcast listener features

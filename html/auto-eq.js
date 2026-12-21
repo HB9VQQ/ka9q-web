@@ -8,6 +8,7 @@
  *   - too much bass is cut (as far as needed, up to EQ_BASS_MAX_CUT)
  *   - missing treble is raised a little (up to EQ_TREBLE_MAX_BOOST)
  *   - a balanced voice passes unchanged
+ * setTone() shifts what counts as balanced to the listener's taste.
  * Usage: source.connect(eq.input); eq.output.connect(destination); eq.start()
  */
 
@@ -20,7 +21,7 @@ const EQ_LIMIT_TREBLE   = -6;   // 1500-2300 Hz, at least
 
 const EQ_BASS_MAX_CUT     = 18;   // dB
 const EQ_LOWMID_MAX_CUT   = 10;
-const EQ_TREBLE_MAX_BOOST = 6;
+const EQ_TREBLE_MAX_BOOST = 9;
 const EQ_MAKEUP_MAX       = 6;    // makes up for the level lost by the cuts
 
 const EQ_TICK_MS     = 100;
@@ -29,6 +30,9 @@ const EQ_MIN_TICKS   = 5;     // voice needed before the first correction
 const EQ_GATE_DB     = 6;     // measure only while the level is this far above the floor
 const EQ_FLOOR_RISE  = 0.05;  // dB per tick; the floor drops at once and rises slowly
 const EQ_GLIDE_S     = 0.4;   // time constant of gain changes
+
+// Tone setting in dB: positive = brighter (less bass), negative = darker
+const EQ_TONE_MAX = 8;
 
 const EQ_SKIP_MODES = new Set(['cwu', 'cwl', 'iq']);
 
@@ -62,7 +66,14 @@ class AutoEQ {
         this._treble.connect(this.output);
 
         this._timer = null;
+        this.tone   = 0;
         this.reset();
+    }
+
+    /** Listener's taste: -EQ_TONE_MAX (darker) ... +EQ_TONE_MAX (brighter). */
+    setTone(dB) {
+        this.tone = Math.max(-EQ_TONE_MAX, Math.min(EQ_TONE_MAX, Number(dB) || 0));
+        this._update();   // audible at once, also between words
     }
 
     /** Forget the measured voice and return to a neutral response. */
@@ -123,14 +134,19 @@ class AutoEQ {
         this._ticks++;
         const k = Math.max(1 / this._ticks, 1 / EQ_AVG_TICKS);
         this._avg = this._avg ? this._avg.map((v, i) => v + k * (now[i] - v)) : now;
-        if (this._ticks < EQ_MIN_TICKS) return;
+        this._update();
+    }
+
+    /** Derive the filter gains from the measured voice and the tone setting. */
+    _update() {
+        if (!this._avg || this._ticks < EQ_MIN_TICKS) return;
 
         const [b, l, m, h] = this._avg;
         const rel    = (p) => 10 * Math.log10(p / m);
         const clamp  = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-        const bass   = clamp(EQ_LIMIT_BASS   - rel(b), -EQ_BASS_MAX_CUT, 0);
-        const lowmid = clamp(EQ_LIMIT_LOWMID - rel(l), -EQ_LOWMID_MAX_CUT, 0);
-        const treble = clamp(EQ_LIMIT_TREBLE - rel(h), 0, EQ_TREBLE_MAX_BOOST);
+        const bass   = clamp(EQ_LIMIT_BASS   - this.tone     - rel(b), -EQ_BASS_MAX_CUT, 0);
+        const lowmid = clamp(EQ_LIMIT_LOWMID - this.tone     - rel(l), -EQ_LOWMID_MAX_CUT, 0);
+        const treble = clamp(EQ_LIMIT_TREBLE + this.tone / 2 - rel(h), 0, EQ_TREBLE_MAX_BOOST);
 
         const lin    = (dB) => Math.pow(10, dB / 10);
         const before = b * 120 + l * 250 + m * 1000 + h * 800;

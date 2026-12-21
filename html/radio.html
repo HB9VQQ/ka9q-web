@@ -636,6 +636,10 @@ input[type=range]::-webkit-slider-thumb {
       <!-- ── HB9VQQ END: compressor button ── -->
       <button id="autoeq-btn" class="cbtn" title="Auto EQ — cuts excessive bass and balances the voice of each station"
               onclick="toggleAutoEq()" style="padding:3px 8px">EQ</button>
+      <input type="range" id="autoeq-tone" min="-8" max="8" step="1" value="0"
+             style="width:50px;margin-right:0;display:none" title="Tone: darker ↔ brighter (double-click: neutral)"
+             oninput="if (window._pcmPlayer) window._pcmPlayer.setAutoEqTone(this.value)"
+             ondblclick="this.value = 0; this.oninput()">
       <button class="cbtn" id="toggleRecording" onclick="toggleAudioRecording()" style="padding:3px 8px">⏺ Record</button>
     </div>
   </div>
@@ -1190,6 +1194,7 @@ function updateAutoEqButton() {
     var on = localStorage.getItem('autoEqEnabled') === '1';
     btn.style.background = on ? '#2d5a27' : '';
     btn.style.color = on ? '#7fff6e' : '';
+    document.getElementById('autoeq-tone').style.display = on ? '' : 'none';
     var g = on && window._pcmPlayer && window._pcmPlayer._eq ? window._pcmPlayer._eq.gains : null;
     btn.title = !on ? 'Auto EQ — cuts excessive bass and balances the voice of each station'
         : 'Auto EQ ON — click to disable' + (g ? '\nBass ' + g.bass.toFixed(0) + ' dB, low mids ' +
@@ -1202,6 +1207,7 @@ function toggleAutoEq() {
     updateAutoEqButton();
 }
 window.addEventListener('load', function() {
+    document.getElementById('autoeq-tone').value = localStorage.getItem('autoEqTone') || 0;
     updateAutoEqButton();
     // Refresh the correction shown in the tooltip
     document.getElementById('autoeq-btn').addEventListener('mouseenter', updateAutoEqButton);

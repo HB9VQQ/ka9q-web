@@ -80,6 +80,8 @@ struct session {
   int zoom_index;
   char requested_preset[32];
   time_t start;                 // connect time, for /users
+  time_t last_activity;         // HB9VQQ: last tune/mode/zoom/audio command, for the idle timeout
+  bool idle_closed;             // HB9VQQ: idle close frame already sent
   float bins_min_db;
   float bins_max_db;
   float bins_autorange_gain;
@@ -146,6 +148,10 @@ static struct session *sessions=NULL;
 
 char const *description_override=0;
 bool run_with_realtime = false;
+// HB9VQQ: close a session after this many seconds without a tune/mode/zoom/audio command
+// (forgotten browser tabs, unattended recorders). -t <minutes>, 0 = never.
+static int idle_timeout = 240 * 60;
+#define IDLE_CLOSE_CODE "\x0f\xa0"   // WebSocket close code 4000, the client shows a notice and does not reconnect
 
 void add_session(struct session *sp) {
   pthread_mutex_lock(&session_mutex);
@@ -344,6 +350,11 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
   // HB9VQQ: an empty message or one made only of ':' gives token==NULL -> strlen(NULL) crashed the server
   if(token != NULL && strlen(token)==1) {
     switch(*token) {
+      case 'A': case 'a': case 'F': case 'f': case 'M': case 'm': case 'Z': case 'z':
+        sp->last_activity = time(NULL); // HB9VQQ: user activity, see idle_timeout
+        break;
+    }
+    switch(*token) {
       case 'S':
       case 's':
         char *temp=malloc(16);
@@ -470,7 +481,7 @@ int main(int argc,char **argv) {
   App_path=argv[0];
   {
     int c;
-    while((c = getopt(argc,argv,"d:p:m:hn:vb:r")) != -1){
+    while((c = getopt(argc,argv,"d:p:m:hn:vb:rt:")) != -1){
       switch(c) {
         case 'd':
           dirname=optarg;
@@ -496,10 +507,14 @@ int main(int argc,char **argv) {
         case 'r':
           run_with_realtime = true;
           break;
+        case 't':
+          idle_timeout = atoi(optarg) * 60;
+          if (idle_timeout < 0) idle_timeout = 0;
+          break;
         case 'h':
         default:
           fprintf(stderr,"Usage: %s\n",App_path);
-          fprintf(stderr,"       %s [-d directory] [-p port] [-m mcast_address] [-n radio description] [-r]\n",App_path);
+          fprintf(stderr,"       %s [-d directory] [-p port] [-m mcast_address] [-n radio description] [-r] [-t idle_minutes (0=off, default 240)]\n",App_path);
           exit(EX_USAGE);
           break;
       }
@@ -694,6 +709,7 @@ onion_connection_status home(void *data, onion_request * req,
   const char *real_ip = onion_request_get_header(req, "X-Real-IP");
   strlcpy(sp->client, real_ip ? real_ip : onion_request_get_client_description(req), sizeof(sp->client));
   sp->start = time(NULL);
+  sp->last_activity = sp->start;
   pthread_mutex_init(&sp->ws_mutex,NULL);
   pthread_mutex_init(&sp->spectrum_mutex,NULL);
   add_session(sp);
@@ -1133,6 +1149,15 @@ void *spectrum_thread(void *arg) {
   struct session *sp = (struct session *)arg;
   //fprintf(stderr,"%s: %d\n",__FUNCTION__,sp->ssrc);
   while(sp->spectrum_active) {
+    // HB9VQQ: idle timeout. trylock: websocket_closed() holds ws_mutex while it joins this thread.
+    if (idle_timeout > 0 && !sp->idle_closed && time(NULL) - sp->last_activity >= idle_timeout
+        && pthread_mutex_trylock(&sp->ws_mutex) == 0) {
+      fprintf(stderr,"%s: SSRC=%u %s idle for %d min, closing\n",__FUNCTION__,sp->ssrc,sp->client,idle_timeout/60);
+      sp->audio_active = false;
+      onion_websocket_close(sp->ws, IDLE_CLOSE_CODE);
+      sp->idle_closed = true;
+      pthread_mutex_unlock(&sp->ws_mutex);
+    }
     pthread_mutex_lock(&sp->spectrum_mutex);
     control_get_powers(sp,(float)sp->center_frequency,sp->bins,(float)sp->bin_width);
     pthread_mutex_unlock(&sp->spectrum_mutex);

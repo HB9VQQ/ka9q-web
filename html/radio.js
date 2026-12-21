@@ -114,6 +114,8 @@
 
       function on_ws_open() {
         _wsReconnectDelay = 1000; _wsBanner(null); // HB9VQQ: reconnect succeeded
+        var _b = document.getElementById('ws-status-banner'); // HB9VQQ: undo the clickable idle notice
+        if (_b) { _b.style.pointerEvents = 'none'; _b.style.cursor = ''; _b.onclick = null; }
         // HB9VQQ: until the server reports our requested frequency, its packets still carry
         // the new session's defaults (10 MHz / center 16.2 MHz): don't treat them as user state
         window._wsSynced = false;
@@ -271,6 +273,14 @@
         var z = parseInt(document.getElementById('zoom_level').value); if (isFinite(z)) target_zoom_level = z;
         var btn = document.getElementById('audio_button');
         window._resumeAudioAfterReconnect = !!(btn && btn.value === 'STOP');
+        // HB9VQQ: the server closed us for inactivity (code 4000): no auto-reconnect, wait for a click
+        if (evt && evt.code === 4000) {
+          _wsBanner('Disconnected after a long time without tuning \u2014 click here to reconnect');
+          var b = document.getElementById('ws-status-banner');
+          b.style.pointerEvents = 'auto'; b.style.cursor = 'pointer';
+          b.onclick = function() { b.onclick = null; _wsBanner('Reconnecting \u2026'); connectWebSocket(); };
+          return;
+        }
         _wsBanner('Connection to receiver lost \u2014 reconnecting in ' + Math.round(_wsReconnectDelay / 1000) + ' s \u2026');
         _wsReconnectTimer = setTimeout(function() {
           _wsReconnectTimer = null;

@@ -12,6 +12,10 @@
  * therefore always correspond to identical audio content — one original,
  * one denoised — so mixing them at any ratio produces no comb-filter echo.
  *
+ * Lost frames: pairs are committed strictly in frame order.  When the output is
+ * about to run dry and the next denoised frame has not arrived, it is replaced by
+ * the original, turned down to the level of the denoised audio (see _refGain).
+ *
  * MessagePort protocol (from main thread):
  *   { type: 'orig',   frameNum: Number,  samples: Float32Array }  — from rmnoise.js send loop
  *   { type: 'den',    frameNum: Number,  samples: Float32Array }  — from rmnoise.js dc.onmessage
@@ -24,6 +28,7 @@
 
 const INPUT_RATE   = 12000;   // ka9q-web PCM rate for SSB/CW (the only modes where RMNoise runs)
 const DEN_RATE     = 8000;    // RMNoise wire protocol rate — den frames arrive at this rate
+const FRAME_S      = 0.048;   // duration of one frame
 const PAIR_MAP_MAX = 256;     // max unmatched frames in each map before eviction
 
 // AI model lookahead compensation — mirrors rmnoise.com audio-mixer-processor2.js exactly.
@@ -46,6 +51,17 @@ const UP_PHASES = 1024;   // table steps between two input samples (interpolated
 // SincUpsampler delays by UP_HALF input samples: 60 samples @ 48kHz for den, 40
 // for orig.  Delay orig by the difference so both stay aligned.
 const UPSAMPLER_SKEW_48K = UP_HALF * (48000 / DEN_RATE - 48000 / INPUT_RATE);  // 20
+
+// Stand-in for lost den frames: orig resampled to 8 kHz, delayed like the den
+// signal.  Its own resampler already delays by UP_HALF samples @ 12 kHz.
+const REF_DELAY_8K = Math.round(DELAY_8K + DELAY_UPSAMPLE_LOOKAHEAD - UP_HALF * DEN_RATE / INPUT_RATE);  // 303
+const REF_FADE_8K  = 24;     // 3 ms fade between den and stand-in
+
+// Buffering: start with 250 ms, add more each time frames keep arriving too late
+const PRIME_S      = 0.25;
+const PRIME_STEP_S = 0.1;
+const PRIME_MAX_S  = 0.75;
+const LATE_LIMIT   = 3;
 
 // Total orig delay at the actual AudioContext rate
 const ORIG_DELAY = Math.round((ORIG_DELAY_48K + UPSAMPLER_SKEW_48K) * sampleRate / 48000);
@@ -189,11 +205,26 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
         this._mix    = 1.0;    // 0.0 = all original, 1.0 = all denoised
         this._bypass = false;
 
-        // Priming: don't output until we have 250 ms of denoised buffered
-        this._primed      = false;
-        this._primeTarget = Math.round(0.25 * sampleRate);   // samples at ctx rate
+        this._initLossState();
 
         this.port.onmessage = (e) => this._onMsg(e.data);
+    }
+
+    _initLossState() {
+        // Priming: don't output until enough denoised audio is buffered
+        this._primed      = false;
+        this._primeTarget = Math.round(PRIME_S * sampleRate);   // samples at ctx rate
+
+        this._last      = -1;      // number of the last committed frame
+        this._late      = 0;       // recent frames that came after their stand-in was used
+        this._concealed = 0;       // total, for debug
+
+        this._refRes    = new SincUpsampler(INPUT_RATE / DEN_RATE);
+        this._refDelay  = new LookaheadDelay(REF_DELAY_8K);
+        this._refPower  = 0;       // smoothed power of the stand-in ...
+        this._denPower  = 0;       // ... and of den, their ratio is the gain
+        this._denEnd    = 0;       // last den sample committed
+        this._wasLost   = false;   // the last committed frame was a stand-in
     }
 
     // ── MessagePort handler (runs on audio thread) ─────────────────────────────
@@ -201,11 +232,16 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
     _onMsg(msg) {
         switch (msg.type) {
             case 'orig':
+                if (msg.frameNum <= this._last) this._last = msg.frameNum - 1;   // numbering restarted
                 this._origMap.set(msg.frameNum, msg.samples);
                 this._tryMatch();
                 break;
 
             case 'den':
+                if (msg.frameNum <= this._last) {
+                    this._onLate();
+                    break;
+                }
                 this._denMap.set(msg.frameNum, msg.samples);
                 this._tryMatch();
                 break;
@@ -223,7 +259,7 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
                 this._denMap.clear();
                 this._origOut = new Float32Array(0);
                 this._denOut  = new Float32Array(0);
-                this._primed  = false;
+                this._initLossState();
                 this._origUp = new SincUpsampler(INPUT_RATE / sampleRate);
                 this._denUp  = new SincUpsampler(DEN_RATE   / sampleRate);
                 this._origDelay = new LookaheadDelay(ORIG_DELAY);
@@ -237,6 +273,8 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
                     origMap:   this._origMap.size,
                     denMap:    this._denMap.size,
                     primed:    this._primed,
+                    concealed: this._concealed,
+                    bufferMs:  Math.round(this._primeTarget / sampleRate * 1000),
                     mix:       this._mix,
                     sampleRate: sampleRate,
                 });
@@ -246,40 +284,15 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
 
     // ── Pair matching ──────────────────────────────────────────────────────────
     //
-    // Iterate origMap in insertion order (= frameNum ascending).  For each
-    // frame that also has a matching entry in denMap, upsample both from
-    // INPUT_RATE to ctx rate and append to the output queues.
-    //
-    // Because frames arrive chronologically (network RTT is stable enough that
-    // the server never reorders frames), origMap insertion order matches frame
-    // number order.  The output queues therefore grow in monotonic frame order.
+    // Commit frames in order, starting with the oldest in origMap (insertion order =
+    // frameNum ascending).  The data channel is unordered and does not retransmit:
+    // a den frame may overtake another or never arrive.  At a missing one we stop;
+    // process() replaces it when its audio is due.
 
     _tryMatch() {
-        for (const [fn, orig] of this._origMap) {
-            if (!this._denMap.has(fn)) continue;
-
-            const den = this._denMap.get(fn);
-            this._origMap.delete(fn);
-            this._denMap.delete(fn);
-
-            // Upsample den (8kHz→48kHz) and orig (12kHz→48kHz) using separate ratios
-            const denUp  = this._denUp.process(den);
-            const origUp = this._origUp.process(orig);
-
-            // Apply AI lookahead delay to orig (ORIG_DELAY). Net offset to den: 1860 samples @ 48kHz = 38.75ms.
-            // Compensates for the AI model's built-in 300-sample lookahead @ 8kHz
-            // so orig and denoised are time-aligned when blended.
-            const origDelayed = this._origDelay.delay(origUp);
-
-            const mergeOrig = new Float32Array(this._origOut.length + origDelayed.length);
-            mergeOrig.set(this._origOut);
-            mergeOrig.set(origDelayed, this._origOut.length);
-            this._origOut = mergeOrig;
-
-            const mergeDen = new Float32Array(this._denOut.length + denUp.length);
-            mergeDen.set(this._denOut);
-            mergeDen.set(denUp, this._denOut.length);
-            this._denOut = mergeDen;
+        for (const fn of this._origMap.keys()) {
+            if (!this._denMap.has(fn)) break;
+            this._commit(fn);
         }
 
         // Evict stale unmatched entries to bound memory.
@@ -295,6 +308,86 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
         }
     }
 
+    /** Upsample one frame and append it to the output queues. */
+    _commit(fn) {
+        const orig = this._origMap.get(fn);
+        let   den  = this._denMap.get(fn);
+        this._origMap.delete(fn);
+        this._denMap.delete(fn);
+        this._last = fn;
+
+        den = this._conceal(orig, den);
+
+        // Upsample den (8kHz→48kHz) and orig (12kHz→48kHz) using separate ratios
+        const denUp  = this._denUp.process(den);
+        const origUp = this._origUp.process(orig);
+
+        // Apply AI lookahead delay to orig (ORIG_DELAY). Net offset to den: 1860 samples @ 48kHz = 38.75ms.
+        // Compensates for the AI model's built-in 300-sample lookahead @ 8kHz
+        // so orig and denoised are time-aligned when blended.
+        const origDelayed = this._origDelay.delay(origUp);
+
+        const mergeOrig = new Float32Array(this._origOut.length + origDelayed.length);
+        mergeOrig.set(this._origOut);
+        mergeOrig.set(origDelayed, this._origOut.length);
+        this._origOut = mergeOrig;
+
+        const mergeDen = new Float32Array(this._denOut.length + denUp.length);
+        mergeDen.set(this._denOut);
+        mergeDen.set(denUp, this._denOut.length);
+        this._denOut = mergeDen;
+    }
+
+    /** Return den, or a stand-in made from orig if den is undefined. */
+    _conceal(orig, den) {
+        const ref = this._refDelay.delay(this._refRes.process(orig));
+        const g   = this._refGain();
+        const n   = ref.length;
+        let   out;
+
+        if (den) {
+            this._late = Math.max(0, this._late - 0.05);
+            let pr = 0, pd = 0;
+            for (let i = 0; i < n; i++) {
+                pr += ref[i] * ref[i];
+                pd += den[i] * den[i];
+            }
+            this._refPower += 0.5 * (pr / n - this._refPower);
+            this._denPower += 0.5 * (pd / n - this._denPower);
+
+            out = den;
+            if (this._wasLost) {   // fade from the stand-in back to den
+                out = Float32Array.from(den);
+                for (let i = 0; i < REF_FADE_8K; i++) {
+                    const w = (i + 1) / (REF_FADE_8K + 1);
+                    out[i] = w * den[i] + (1 - w) * g * ref[i];
+                }
+            }
+        } else {
+            this._concealed++;
+            out = ref.map((v) => g * v);
+            // Start where the last frame ended: a step would click
+            const step = this._wasLost ? 0 : this._denEnd - out[0];
+            for (let i = 0; i < REF_FADE_8K; i++) out[i] += step * (1 - i / REF_FADE_8K);
+        }
+        this._wasLost = !den;
+        this._denEnd  = out[n - 1];
+        return out;
+    }
+
+    /** Level of den relative to orig: near 0 in speech pauses, so no noise burst. */
+    _refGain() {
+        return this._refPower > 0 ? Math.min(1, Math.sqrt(this._denPower / this._refPower)) : 0;
+    }
+
+    /** A den frame came too late.  If that keeps happening, buffer more. */
+    _onLate() {
+        if (!this._primed || ++this._late < LATE_LIMIT) return;
+        this._late        = 0;
+        this._primed      = false;
+        this._primeTarget = Math.min(this._primeTarget + PRIME_STEP_S * sampleRate, PRIME_MAX_S * sampleRate);
+    }
+
     // ── Real-time audio output ─────────────────────────────────────────────────
 
     process(inputs, outputs) {
@@ -303,13 +396,26 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
         const ch = out[0];
         const N  = ch.length;   // 128 samples per block
 
-        // Priming: wait until we have enough denoised to absorb network jitter
+        // Priming: wait until we have enough denoised to absorb network jitter.
+        // Frames behind a lost one wait in denMap, count them too.
         if (!this._primed) {
-            if (this._denOut.length >= this._primeTarget) {
+            const waiting = this._denMap.size * FRAME_S * sampleRate;
+            if (this._denOut.length + waiting >= this._primeTarget) {
                 this._primed = true;
             } else {
                 return true;   // output silence while filling
             }
+        }
+
+        // Running dry: the next frame is due now, with or without its den
+        while (this._denOut.length < N) {
+            const next = this._origMap.keys().next();
+            if (next.done) {           // no audio from the radio either: start over
+                this._primed = false;
+                return true;
+            }
+            this._commit(next.value);
+            this._tryMatch();
         }
 
         // Bypassed: worklet outputs silence, pcm-player plays raw audio through gainNode.

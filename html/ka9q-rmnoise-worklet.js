@@ -35,9 +35,20 @@ const DELAY_8K   = 300;   // AI lookahead in 8kHz samples (from their delaySampl
 const DELAY_UPSAMPLE_LOOKAHEAD = 10;  // from their upsampleLookaheadSamples
 // orig delay at 48kHz = (DELAY_8K + DELAY_UPSAMPLE_LOOKAHEAD) * (48000/8000) = 1860 samples
 const ORIG_DELAY_48K = (DELAY_8K + DELAY_UPSAMPLE_LOOKAHEAD) * (48000 / DEN_RATE);  // 1860
-// LinearUpsampler delays by one input sample: 6 samples @ 48kHz for den, 4 for orig.
-// Delay orig by the difference so both stay aligned.
-const UPSAMPLER_SKEW_48K = 48000 / DEN_RATE - 48000 / INPUT_RATE;  // 2
+
+// Upsampler filter: Kaiser-windowed sinc, UP_HALF input samples on each side.
+// RMNoise audio ends at 3 kHz (send-path LPF); its first image at 8 kHz input
+// rate starts at 8 - 3 = 5 kHz.  20 taps reach about 80 dB there.
+const UP_HALF   = 10;
+const UP_BETA   = 7.86;
+const UP_PHASES = 1024;   // table steps between two input samples (interpolated)
+
+// SincUpsampler delays by UP_HALF input samples: 60 samples @ 48kHz for den, 40
+// for orig.  Delay orig by the difference so both stay aligned.
+const UPSAMPLER_SKEW_48K = UP_HALF * (48000 / DEN_RATE - 48000 / INPUT_RATE);  // 20
+
+// Total orig delay at the actual AudioContext rate
+const ORIG_DELAY = Math.round((ORIG_DELAY_48K + UPSAMPLER_SKEW_48K) * sampleRate / 48000);
 
 /**
  * LookaheadDelay — delays a stream by a fixed number of samples.
@@ -74,38 +85,78 @@ class LookaheadDelay {
     }
 }
 
+// Coefficient table: row p holds the 2*UP_HALF taps for a read position p/UP_PHASES
+// of the way from one input sample to the next.  Each row sums to 1.
+const UP_TABLE = (() => {
+    const taps = 2 * UP_HALF;
+    const t    = new Float32Array((UP_PHASES + 1) * taps);
+    const i0   = (x) => {   // modified Bessel function, order 0
+        let sum = 1, term = 1;
+        for (let k = 1; k < 30; k++) {
+            term *= (x / (2 * k)) * (x / (2 * k));
+            sum  += term;
+        }
+        return sum;
+    };
+    for (let p = 0; p <= UP_PHASES; p++) {
+        let sum = 0;
+        for (let k = 0; k < taps; k++) {
+            const x = k - (UP_HALF - 1) - p / UP_PHASES;   // distance in input samples
+            const u = x / UP_HALF;
+            const w = Math.abs(u) >= 1 ? 0 : i0(UP_BETA * Math.sqrt(1 - u * u)) / i0(UP_BETA);
+            const h = x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+            t[p * taps + k] = h * w;
+            sum += h * w;
+        }
+        for (let k = 0; k < taps; k++) t[p * taps + k] /= sum;
+    }
+    return t;
+})();
+
 /**
- * LinearUpsampler — linear interpolation that is continuous across frames.
+ * SincUpsampler — windowed-sinc interpolation that is continuous across frames.
  *
- * Keeps the last input sample and the fractional read position between calls.
- * Interpolating each frame on its own has no right-hand neighbour for the last
- * input sample; treating it as 0 pulled the signal towards zero at the end of
- * every 48 ms frame, audible as crackling at 20.8 clicks/s.
- * Costs one input sample of delay.
+ * Keeps the last 2*UP_HALF input samples and the fractional read position between
+ * calls: resampling each frame on its own causes a click at every frame boundary
+ * (crackling at 20.8 clicks/s), and plain linear interpolation leaves audible
+ * images of the voice above 4 kHz.  Costs UP_HALF input samples of delay.
  */
-class LinearUpsampler {
+class SincUpsampler {
     constructor(ratio) {
         this.ratio = ratio;   // input rate / output rate
-        this.last  = 0;       // last input sample of the previous frame
-        this.pos   = 0;       // read position; 0 = this.last, 1 = input[0]
+        this.hist  = new Float32Array(2 * UP_HALF);   // tail of the previous frames
+        this.pos   = 0;       // read position relative to the start of the new frame
     }
 
     process(input) {
+        const table  = UP_TABLE;   // local reference: this loop runs on the audio thread
+        const taps   = 2 * UP_HALF;
         const inLen  = input.length;
         const outLen = Math.max(0, Math.ceil((inLen - this.pos) / this.ratio - 1e-6));
         const out    = new Float32Array(outLen);
+        const x      = new Float32Array(taps + inLen);
+        x.set(this.hist);
+        x.set(input, taps);
 
         for (let i = 0; i < outLen; i++) {
             const pos  = this.pos + i * this.ratio;
-            const idx  = Math.min(Math.floor(pos), inLen - 1);
-            const frac = pos - idx;
-            const a    = idx === 0 ? this.last : input[idx - 1];
-            out[i] = a + frac * (input[idx] - a);
+            const idx  = Math.floor(pos);
+            const ph   = (pos - idx) * UP_PHASES;
+            const p    = Math.floor(ph);
+            const f    = ph - p;
+            const row  = p * taps;
+            const base = idx + 1;
+            let y = 0;
+            for (let k = 0; k < taps; k++) {
+                const c = table[row + k];
+                y += x[base + k] * (c + f * (table[row + taps + k] - c));
+            }
+            out[i] = y;
         }
 
-        // max(): rounding may leave a tiny negative position, which would index input[-1..]
+        // max(): rounding may leave a tiny negative position, which would index x[-1..]
         this.pos = Math.max(0, this.pos + outLen * this.ratio - inLen);
-        if (inLen > 0) this.last = input[inLen - 1];
+        this.hist.set(x.subarray(inLen));
         return out;
     }
 }
@@ -126,13 +177,13 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
         // Resampling ratios
         // orig: INPUT_RATE (12kHz) → sampleRate (48kHz), ratio = 12000/48000 = 0.25
         // den:  DEN_RATE   (8kHz)  → sampleRate (48kHz), ratio = 8000/48000  = 0.1667
-        this._origUp = new LinearUpsampler(INPUT_RATE / sampleRate);   // orig: 12kHz → 48kHz
-        this._denUp  = new LinearUpsampler(DEN_RATE   / sampleRate);   // den:   8kHz → 48kHz
+        this._origUp = new SincUpsampler(INPUT_RATE / sampleRate);   // orig: 12kHz → 48kHz
+        this._denUp  = new SincUpsampler(DEN_RATE   / sampleRate);   // den:   8kHz → 48kHz
 
-        // AI lookahead compensation: delay orig by ORIG_DELAY_48K samples (1860 @ 48kHz)
+        // AI lookahead compensation: delay orig by ORIG_DELAY samples (1880 @ 48kHz)
         // to match the AI model's built-in lookahead of 300 samples @ 8kHz.
         // Without this, orig is 37.5ms ahead of denoised → echo at exactly 37.5ms.
-        this._origDelay = new LookaheadDelay(ORIG_DELAY_48K + UPSAMPLER_SKEW_48K);
+        this._origDelay = new LookaheadDelay(ORIG_DELAY);
 
         // Mix state
         this._mix    = 1.0;    // 0.0 = all original, 1.0 = all denoised
@@ -173,9 +224,9 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
                 this._origOut = new Float32Array(0);
                 this._denOut  = new Float32Array(0);
                 this._primed  = false;
-                this._origUp = new LinearUpsampler(INPUT_RATE / sampleRate);
-                this._denUp  = new LinearUpsampler(DEN_RATE   / sampleRate);
-                this._origDelay = new LookaheadDelay(ORIG_DELAY_48K + UPSAMPLER_SKEW_48K);
+                this._origUp = new SincUpsampler(INPUT_RATE / sampleRate);
+                this._denUp  = new SincUpsampler(DEN_RATE   / sampleRate);
+                this._origDelay = new LookaheadDelay(ORIG_DELAY);
                 break;
 
             case 'debug':
@@ -215,7 +266,7 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
             const denUp  = this._denUp.process(den);
             const origUp = this._origUp.process(orig);
 
-            // Apply AI lookahead delay to orig: 1860 samples @ 48kHz = 38.75ms.
+            // Apply AI lookahead delay to orig (ORIG_DELAY). Net offset to den: 1860 samples @ 48kHz = 38.75ms.
             // Compensates for the AI model's built-in 300-sample lookahead @ 8kHz
             // so orig and denoised are time-aligned when blended.
             const origDelayed = this._origDelay.delay(origUp);

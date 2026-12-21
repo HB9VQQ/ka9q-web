@@ -98,8 +98,10 @@ PCMPlayer.prototype.createContext = function() {
         this._enableCompressor();
     }
 
-    // [HB9VQQ] Automatic equalizer, on by default: gainNode → AutoEQ → panner
+    // [HB9VQQ] Voice filters, see _routeFilters(): notch off, equalizer on by default
+    this._notch = null;
     this._eq = null;
+    if (localStorage.getItem('autoNotchEnabled') === '1') this._enableAutoNotch();
     if (localStorage.getItem('autoEqEnabled') !== '0') this._enableAutoEq();
 
     this.startTime = this.audioCtx.currentTime;
@@ -132,24 +134,55 @@ PCMPlayer.prototype.setCompressor = function(enabled) {
     localStorage.setItem('compressorEnabled', enabled ? '1' : '0');
 };
 
-// [HB9VQQ] Insert / remove the automatic equalizer between gainNode and panner
+// [HB9VQQ] Connect the active voice filters: gainNode → AutoNotch → AutoEQ → panner
+PCMPlayer.prototype._routeFilters = function() {
+    var node = this.gainNode;
+    node.disconnect();
+    [this._notch, this._eq].forEach(function(fx) {
+        if (!fx) return;
+        node.connect(fx.input);
+        node = fx.output;
+        node.disconnect();
+    });
+    node.connect(this._pannerNode);
+};
+
 PCMPlayer.prototype._enableAutoEq = function() {
     if (this._eq || !window.AutoEQ || this.option.channels !== 1) return;
     this._eq = new AutoEQ(this.audioCtx);
     this._eq.setTone(localStorage.getItem('autoEqTone'));
-    this.gainNode.disconnect(this._pannerNode);
-    this.gainNode.connect(this._eq.input);
-    this._eq.output.connect(this._pannerNode);
+    this._routeFilters();
     this._eq.start();
 };
 
 PCMPlayer.prototype._disableAutoEq = function() {
     if (!this._eq) return;
     this._eq.stop();
-    this.gainNode.disconnect(this._eq.input);
     this._eq.output.disconnect();
-    this.gainNode.connect(this._pannerNode);
     this._eq = null;
+    this._routeFilters();
+};
+
+PCMPlayer.prototype._enableAutoNotch = function() {
+    if (this._notch || !window.AutoNotch || this.option.channels !== 1) return;
+    this._notch = new AutoNotch(this.audioCtx);
+    this._routeFilters();
+    this._notch.start();
+};
+
+PCMPlayer.prototype._disableAutoNotch = function() {
+    if (!this._notch) return;
+    this._notch.stop();
+    this._notch.output.disconnect();
+    this._notch = null;
+    this._routeFilters();
+};
+
+// [HB9VQQ] Toggle automatic notch on/off
+PCMPlayer.prototype.setAutoNotch = function(enabled) {
+    if (this._destroyed) return;
+    if (enabled) this._enableAutoNotch(); else this._disableAutoNotch();
+    localStorage.setItem('autoNotchEnabled', enabled ? '1' : '0');
 };
 
 // [HB9VQQ] Toggle automatic equalizer on/off
@@ -270,6 +303,7 @@ PCMPlayer.prototype.destroy = function() {
         clearInterval(this.interval);
         this.interval = null;
     }
+    if (this._notch) { this._notch.stop(); this._notch = null; }
     if (this._eq) { this._eq.stop(); this._eq = null; }
     this.samples = null;
     this.audioCtx.close();

@@ -98,9 +98,9 @@ PCMPlayer.prototype.createContext = function() {
         this._enableCompressor();
     }
 
-    // [HB9VQQ] Automatic equalizer, off by default: gainNode → AutoEQ → panner
+    // [HB9VQQ] Automatic equalizer, on by default: gainNode → AutoEQ → panner
     this._eq = null;
-    if (localStorage.getItem('autoEqEnabled') === '1') this._enableAutoEq();
+    if (localStorage.getItem('autoEqEnabled') !== '0') this._enableAutoEq();
 
     this.startTime = this.audioCtx.currentTime;
 };

@@ -1191,7 +1191,7 @@ window.addEventListener('load', function() {
 function updateAutoEqButton() {
     var btn = document.getElementById('autoeq-btn');
     if (!btn) return;
-    var on = localStorage.getItem('autoEqEnabled') === '1';
+    var on = localStorage.getItem('autoEqEnabled') !== '0';
     btn.style.background = on ? '#2d5a27' : '';
     btn.style.color = on ? '#7fff6e' : '';
     document.getElementById('autoeq-tone').style.display = on ? '' : 'none';
@@ -1203,7 +1203,7 @@ function updateAutoEqButton() {
 function toggleAutoEq() {
     var p = window._pcmPlayer;
     if (!p) return;
-    p.setAutoEq(localStorage.getItem('autoEqEnabled') !== '1');
+    p.setAutoEq(localStorage.getItem('autoEqEnabled') === '0');
     updateAutoEqButton();
 }
 window.addEventListener('load', function() {

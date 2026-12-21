@@ -7,6 +7,7 @@
 <script src="station-config.js"></script>
 <script src="colormap.js"></script>
 <script src="spectrum.js"></script>
+<script src="auto-eq.js"></script>
 <script src="pcm-player.js"></script>
 <script src="radio.js"></script>
 <script src="smeter.js" defer></script>
@@ -633,6 +634,12 @@ input[type=range]::-webkit-slider-thumb {
       <button id="compress-btn" class="cbtn" title="Dynamic range compression — levels weak and strong signals"
               onclick="toggleCompressor()" style="padding:3px 8px">&#128266; Compress</button>
       <!-- ── HB9VQQ END: compressor button ── -->
+      <button id="autoeq-btn" class="cbtn" title="Auto EQ — cuts excessive bass and balances the voice of each station"
+              onclick="toggleAutoEq()" style="padding:3px 8px">EQ</button>
+      <input type="range" id="autoeq-tone" min="-8" max="8" step="1" value="0"
+             style="width:50px;margin-right:0;display:none" title="Tone: darker ↔ brighter (double-click: neutral)"
+             oninput="if (window._pcmPlayer) window._pcmPlayer.setAutoEqTone(this.value)"
+             ondblclick="this.value = 0; this.oninput()">
       <button class="cbtn" id="toggleRecording" onclick="toggleAudioRecording()" style="padding:3px 8px">⏺ Record</button>
     </div>
   </div>
@@ -1178,6 +1185,35 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- ── HB9VQQ END: compressor toggle ── -->
+
+<!-- ── HB9VQQ BEGIN: auto EQ toggle ── -->
+<script>
+function updateAutoEqButton() {
+    var btn = document.getElementById('autoeq-btn');
+    if (!btn) return;
+    var on = localStorage.getItem('autoEqEnabled') !== '0';
+    btn.style.background = on ? '#2d5a27' : '';
+    btn.style.color = on ? '#7fff6e' : '';
+    document.getElementById('autoeq-tone').style.display = on ? '' : 'none';
+    var g = on && window._pcmPlayer && window._pcmPlayer._eq ? window._pcmPlayer._eq.gains : null;
+    btn.title = !on ? 'Auto EQ — cuts excessive bass and balances the voice of each station'
+        : 'Auto EQ ON — click to disable' + (g ? '\nBass ' + g.bass.toFixed(0) + ' dB, low mids ' +
+          g.lowmid.toFixed(0) + ' dB, treble +' + g.treble.toFixed(0) + ' dB' : '');
+}
+function toggleAutoEq() {
+    var p = window._pcmPlayer;
+    if (!p) return;
+    p.setAutoEq(localStorage.getItem('autoEqEnabled') === '0');
+    updateAutoEqButton();
+}
+window.addEventListener('load', function() {
+    document.getElementById('autoeq-tone').value = localStorage.getItem('autoEqTone') || 0;
+    updateAutoEqButton();
+    // Refresh the correction shown in the tooltip
+    document.getElementById('autoeq-btn').addEventListener('mouseenter', updateAutoEqButton);
+});
+</script>
+<!-- ── HB9VQQ END: auto EQ toggle ── -->
 
 <!-- ── HB9VQQ BEGIN: station-config init ── -->
 <script>

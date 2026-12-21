@@ -56,6 +56,14 @@
 * Toggle button in the Audio panel — state remembered across reloads
 * Works alongside RMNoise AI denoising — compresses the already-denoised audio for best results
 
+### Automatic equalizer (`auto-eq.js`)
+
+* **Balances unbalanced station audio** — measures each voice and cuts excessive bass, raises missing treble slightly
+* A balanced voice passes unchanged; adapts to a new station within a few seconds of speech
+* "EQ" button in the Audio panel, on by default, state remembered; tooltip shows the current correction
+* Slider next to the button (while EQ is on): darker ↔ brighter, to taste
+* Works after RMNoise and before the compressor; inactive in CW and IQ
+
 ### BCL/SWL broadcast listener features
 
 * **Broadcast band plan** — LW (216 kHz), MW (1000 kHz), 120M–11M (16 bands total)
@@ -203,6 +211,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/rmnoise.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/ka9q-rmnoise-worklet.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/pcm-player.js` | `/usr/local/share/ka9q-web/html/` |
+| `html/auto-eq.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-ui.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-init.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |

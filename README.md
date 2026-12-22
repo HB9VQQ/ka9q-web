@@ -72,6 +72,13 @@
 * "Notch" button in the Audio panel, off by default, state remembered; tooltip shows the tones being removed
 * Inactive in CW and IQ; turn it off when listening to digital modes in USB
 
+### Automatic sideband selection in SAM (`sam-side.js`)
+
+* **Avoids interference from the neighbouring channel** — compares the two sidebands of an AM station and uses only the cleaner one while the other has interference
+* Uses both sidebands on a clean channel, where they are up to 3 dB better than one
+* List next to the filter edges, visible in SAM: Auto (default), Both, Upper, Lower; tooltip shows the reason
+* Auto needs both sidebands in the visible spectrum (zoomed in to 250 Hz per bin or finer); decides about 6 s after tuning
+
 ### BCL/SWL broadcast listener features
 
 * **Broadcast band plan** — LW (216 kHz), MW (1000 kHz), 120M–11M (16 bands total)
@@ -221,6 +228,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/pcm-player.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/auto-eq.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/auto-notch.js` | `/usr/local/share/ka9q-web/html/` |
+| `html/sam-side.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-ui.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-init.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |

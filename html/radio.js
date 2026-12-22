@@ -187,6 +187,8 @@
         if (mode === 'am' || mode === 'sam') {
           low  = Math.max(-6000, Math.min(0, low));
           high = Math.min(6000, Math.max(0, high));
+          // HB9VQQ: the sideband selection may narrow one side
+          if (mode === 'sam' && samSide) ({ low, high } = samSide.userEdges(low, high));
           lowEl.value  = low;
           highEl.value = high;
         } else if (mode === 'lsb') {
@@ -220,6 +222,25 @@
         }
       }
       
+// ── HB9VQQ BEGIN: SAM sideband selection (sam-side.js) ──
+      var samSide = window.SamSide ? new SamSide(function(low, high) {
+        document.getElementById('filterLowInput').value  = low;
+        document.getElementById('filterHighInput').value = high;
+        ws.send('e:' + low + ':' + high);
+      }, updateSamSideControl) : null;
+
+      function updateSamSideControl() {
+        const sel = document.getElementById('sam-side');
+        if (!sel || !samSide) return;
+        sel.style.display = samSide.active ? '' : 'none';
+        sel.value = samSide.choice;
+        sel.options[0].textContent = samSide.choice === 'auto' && samSide.active
+          ? 'Auto: ' + samSide.side : 'Auto';
+        sel.title = 'Sidebands used in SAM. Auto: only the cleaner one if the other has interference\n' +
+          samSide.describe();
+      }
+// ── HB9VQQ END: SAM sideband selection ──
+
 // ── HB9VQQ BEGIN: WebSocket auto-reconnect with status banner ──
       var _wsReconnectDelay = 1000;   // ms, doubles per failed attempt up to 30 s
       var _wsReconnectTimer = null;
@@ -476,6 +497,10 @@
               }
               spectrum.addData(arr);
             }
+            // HB9VQQ: compare the sidebands in SAM. Not while paused: bin_copy is stale then
+            if (samSide && !spectrum.paused && spectrum.bin_copy) {
+              samSide.onSpectrum(spectrum.bin_copy, lowHz, binWidthHz, frequencyHz, { low: filter_low, high: filter_high });
+            }
 
             /*
             if (pending_range_update) {
@@ -530,6 +555,8 @@
                 }
               }
               spectrum.setFilter(filter_low,filter_high);
+              // HB9VQQ: one sideband alone is 6 dB quieter
+              if (samSide) player.setMakeup(samSide.active ? samSideMakeup(filter_low, filter_high) : 1);
               break;
             case 0x7A: // 122 - 16bit PCM Audio at 12000 Hz
               // Audio data 1 channel 12000
@@ -1090,6 +1117,7 @@
       }
       // re-enable auto-send after programmatic change
       suppressEdgeAutoSend = false;
+      if (samSide) samSide.setMode((mode||'').toLowerCase()); // HB9VQQ
   // programmatic change isn't manual typing
   edgeManualDirty = false;
   updateEdgeButtonState();

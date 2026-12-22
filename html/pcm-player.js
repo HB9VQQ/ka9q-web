@@ -89,8 +89,12 @@ PCMPlayer.prototype.createContext = function() {
     this._compressorNode.release.value   = 0.25;
     this._compressorEnabled = false;
 
-    // Default chain: gainNode → panner → destination (compressor bypassed)
-    this.gainNode.connect(this._pannerNode);
+    // [HB9VQQ] Level correction for one sideband, see samSideMakeup()
+    this._makeupNode = this.audioCtx.createGain();
+    this.gainNode.connect(this._makeupNode);
+
+    // Default chain: gainNode → makeup → panner → destination (compressor bypassed)
+    this._makeupNode.connect(this._pannerNode);
     this._pannerNode.connect(this.audioCtx.destination);
 
     // Restore compressor state from localStorage
@@ -134,9 +138,9 @@ PCMPlayer.prototype.setCompressor = function(enabled) {
     localStorage.setItem('compressorEnabled', enabled ? '1' : '0');
 };
 
-// [HB9VQQ] Connect the active voice filters: gainNode → AutoNotch → AutoEQ → panner
+// [HB9VQQ] Connect the active voice filters: gainNode → makeup → AutoNotch → AutoEQ → panner
 PCMPlayer.prototype._routeFilters = function() {
-    var node = this.gainNode;
+    var node = this._makeupNode;
     node.disconnect();
     [this._notch, this._eq].forEach(function(fx) {
         if (!fx) return;
@@ -145,6 +149,13 @@ PCMPlayer.prototype._routeFilters = function() {
         node.disconnect();
     });
     node.connect(this._pannerNode);
+};
+
+// [HB9VQQ] Level correction (factor), faded in without a click
+PCMPlayer.prototype.setMakeup = function(gain) {
+    if (this._destroyed || this._makeup === gain) return;
+    this._makeup = gain;
+    this._makeupNode.gain.setTargetAtTime(gain, this.audioCtx.currentTime, 0.1);
 };
 
 PCMPlayer.prototype._enableAutoEq = function() {

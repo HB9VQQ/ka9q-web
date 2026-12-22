@@ -351,9 +351,12 @@ function drawAnalogSMeter(signalStrength, snr) {
         {l:'+20',f:0.667},{l:'+40',f:0.833},{l:'+60',f:1.0}
     ];
 
-    // Minor + major ticks
-    for (let i = 0; i <= 16; i++) {
-        const f = i/16, a = Math.PI + Math.PI*f;
+    // Minor + major ticks: one per S unit up to S9, then one per 10 dB
+    const ticks = [];
+    for (let i = 0; i <= 8; i++) ticks.push(i/16);
+    for (let i = 1; i <= 6; i++) ticks.push(0.5 + i/12);
+    for (const f of ticks) {
+        const a = Math.PI + Math.PI*f;
         const isMaj = scale.some(s => Math.abs(s.f - f) < 0.01);
         ctx.beginPath();
         ctx.moveTo(cx + R*Math.cos(a), cy + R*Math.sin(a));

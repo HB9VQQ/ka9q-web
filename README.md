@@ -25,7 +25,7 @@
 * **Mix slider** — blend from 0% (original) to 100% (fully denoised) with no echo at any value
 * **AudioWorklet path** (HTTPS) — echo-free blend with no latency artifacts
 * **JS fallback path** (HTTP) — full blend functionality on plain HTTP connections
-* **Auto-bypass** — automatically bypasses when switching to AM/FM/NFM (unsupported modes); resumes on return to SSB/CW
+* **Auto-bypass** — active only in USB/LSB/CW: bypassed in all other modes however the mode was changed (list, band button, frequency, memory), resumes on return to SSB/CW
 * **3 kHz send-path LPF** — removes SDR noise above voice band before AI processing, preventing aliasing artifacts
 * Requires HTTPS for AudioWorklet (nginx + Let's Encrypt setup documented below)
 

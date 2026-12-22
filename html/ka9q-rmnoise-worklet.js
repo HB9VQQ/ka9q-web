@@ -242,6 +242,9 @@ class RMNoiseProcessor extends AudioWorkletProcessor {
                     this._onLate();
                     break;
                 }
+                // Sent before this worklet existed (mode or band change): it can never
+                // be played, but would count as buffered audio
+                if (!this._origMap.has(msg.frameNum)) break;
                 this._denMap.set(msg.frameNum, msg.samples);
                 this._tryMatch();
                 break;

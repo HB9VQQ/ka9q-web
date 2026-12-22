@@ -128,6 +128,7 @@
         spectrum.setFrequency(1000.0 * parseFloat(document.getElementById("freq").value,10));
         // can we load the saved frequency/zoom/preset here?
         ws.send("M:" + target_preset);
+        if (window.rmNoise_updateModeSupport) rmNoise_updateModeSupport(target_preset); // HB9VQQ
         //ws.send("Z:" + (22 - target_zoom_level).toString());
         ws.send("Z:" + (target_zoom_level).toString());
         ws.send("Z:c:" + (target_center / 1000.0).toFixed(3));
@@ -1003,6 +1004,8 @@
       //console.log("setMode() called with selected_mode=", selected_mode);
       document.getElementById('mode').value = selected_mode;
       ws.send("M:" + selected_mode);
+      // HB9VQQ: RMNoise only for SSB and CW; assigning .value above fires no change event
+      if (window.rmNoise_updateModeSupport) rmNoise_updateModeSupport(selected_mode);
   
       // Determine the new sample rate and number of channels based on the mode
       let newSampleRate = 12000;

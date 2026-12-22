@@ -253,6 +253,8 @@ const RM_LPF_GROUP_DELAY = 500;
 
 const rmNoise = {
     enabled:          false,
+    modeOk:           true,    // current mode is SSB or CW
+    modeBypass:       false,   // bypass was set by an unsupported mode, not by the user
     bypass:           false,   // legacy — kept for compatibility but superseded by mixRatio
     ready:            false,
     connecting:       false,
@@ -1084,8 +1086,9 @@ async function rmNoise_disconnect() {
 async function toggleRMNoise() {
     if (rmNoise.enabled) {
         // Disable
-        rmNoise.enabled = false;
-        rmNoise.bypass  = false;
+        rmNoise.enabled    = false;
+        rmNoise.bypass     = false;
+        rmNoise.modeBypass = false;
         await rmNoise_disconnect();
         rmNoise_setStatus('Disconnected', 'grey');
         rmNoise_clearStatusLabel();
@@ -1307,7 +1310,7 @@ function rmNoise_updateButton() {
     // Original button
     const origBtn = document.getElementById('rmn-bypass-modal-btn');
     if (origBtn) {
-        origBtn.disabled = !(rmNoise.ready && rmNoise.enabled);
+        origBtn.disabled = !(rmNoise.ready && rmNoise.enabled) || !rmNoise.modeOk;
     }
 }
 
@@ -1395,7 +1398,8 @@ document.addEventListener('DOMContentLoaded', () => {
 // For AM, FM, NFM, SAM, WFM etc. the denoiser produces garbage because the
 // audio bandwidth and spectral character are completely different.
 //
-// Called by app.js setMode() on every mode change and on initial page load.
+// Called by setMode() in radio.js, so also when a band button, the frequency or a
+// memory changes the mode, and whenever the radio connects.
 //
 const RM_SUPPORTED_MODES = new Set(['usb', 'lsb', 'cwu', 'cwl']);
 
@@ -1410,6 +1414,7 @@ function rmNoise_isModeSupported(mode) {
  */
 async function rmNoise_updateModeSupport(mode) {
     const supported = rmNoise_isModeSupported(mode);
+    rmNoise.modeOk  = supported;
 
     const btn     = document.getElementById('rmn-quick-toggle');
     const cogBtn  = document.getElementById('rmn-cog-btn');
@@ -1432,14 +1437,15 @@ async function rmNoise_updateModeSupport(mode) {
             cb.disabled = false;
             cb.checked = rmNoise.enabled;
         }
-        // If bypass was set due to unsupported mode, clear it now
-        if (rmNoise.enabled && rmNoise.bypass) {
+        // If bypass was set due to unsupported mode, clear it now.
+        // A bypass chosen by the user stays.
+        if (rmNoise.modeBypass) {
+            rmNoise.modeBypass = false;
             rmNoise.bypass = false;
             if (rmNoise.workletNode) {
                 rmNoise.workletNode.port.postMessage({ type: 'bypass', value: false });
             }
-            rmNoise_setStatus('Connected ✓', 'green');
-            rmNoise_updateButton();
+            if (rmNoise.ready) rmNoise_setStatus('Connected ✓', 'green');
             const bypassBtn = document.getElementById('rmn-bypass-modal-btn');
             if (bypassBtn) {
                 bypassBtn.textContent = '⏭ Bypass';
@@ -1454,6 +1460,7 @@ async function rmNoise_updateModeSupport(mode) {
         if ((rmNoise.enabled || rmNoise.ready) && !rmNoise.bypass) {
             rmNoise_log(`Mode changed to ${mode.toUpperCase()} — RMNoise bypassed (unsupported mode)`);
             rmNoise.bypass = true;
+            rmNoise.modeBypass = true;
             if (rmNoise.workletNode) {
                 rmNoise.workletNode.port.postMessage({ type: 'bypass', value: true });
             }
@@ -1491,6 +1498,7 @@ async function rmNoise_updateModeSupport(mode) {
             }
         }
     }
+    rmNoise_updateButton();
 }
 
 // ── Sample-rate change flush ───────────────────────────────────────────────────

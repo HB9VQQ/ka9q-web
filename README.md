@@ -62,6 +62,7 @@
 * A balanced voice passes unchanged; adapts to a new station within a few seconds of speech
 * "EQ" button in the Audio panel, on by default, state remembered; tooltip shows the current correction
 * Slider next to the button (while EQ is on): darker ↔ brighter, to taste
+* AM and SAM use a broadcast profile: music keeps its bass, dull audio gets more treble (not if it is only noise), and the darker side of the slider also reduces hiss
 * Works after RMNoise and before the compressor; inactive in CW and IQ
 
 ### Automatic notch (`auto-notch.js`)

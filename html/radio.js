@@ -410,6 +410,7 @@
                 binWidthHz = hz;
                 update = 1;
               }
+              if (update && Date.now() < zoomAutoscaleUntil) autoAutoscale(0, true); // HB9VQQ: see zoomAutoscale()
 
             // newell 12/1/2024, 19:18:05
             // Turns out javascript can do big endian!
@@ -1215,6 +1216,15 @@
       highEl.addEventListener('input', inputHandler);
     }
   
+    // HB9VQQ: autoscale after a zoom. The noise floor per bin changes with the zoom, but radiod
+    // sends about three more frames of the old zoom, so scaling at once used the old floor.
+    // Wait a few frames, and start that wait again when the server confirms the new zoom.
+    let zoomAutoscaleUntil = 0;
+    function zoomAutoscale() {
+      zoomAutoscaleUntil = Date.now() + 3000;
+      autoAutoscale(0, true);
+    }
+
     function zoomin() {
       // Show warning if overlays are loaded
       if (spectrum && spectrum._overlayTraces && spectrum._overlayTraces.length > 0) {
@@ -1224,8 +1234,7 @@
       ws.send("Z:+:"+document.getElementById('freq').value);
       //console.log("zoomed in from",document.getElementById("zoom_level").valueAsNumber);
       //console.log("zoomin(): ",document.getElementById('freq').value);
-      //autoAutoscale(15,true);
-      autoAutoscale(100,true);
+      zoomAutoscale();
       saveSettings();
     }
 
@@ -1238,8 +1247,7 @@
       ws.send("Z:-:"+document.getElementById('freq').value);
       //console.log("zoomed out from ",document.getElementById("zoom_level").valueAsNumber);
       //console.log("zoomout(): ",document.getElementById('freq').value);
-      // autoAutoscale(15,true); // 15 for n0
-      autoAutoscale(100,true);
+      zoomAutoscale();
       saveSettings();
     }
 
@@ -1264,7 +1272,7 @@
   // Send explicit center (kHz) so backend will center on the tuned frequency
   ws.send("Z:c:" + document.getElementById('freq').value);
       //console.log("zoom center at level ",document.getElementById("zoom_level").valueAsNumber);
-      autoAutoscale(100,true);
+      zoomAutoscale();
       saveSettings();
     }
 
@@ -1281,7 +1289,7 @@
       ws.send(`Z:${v}`);
       //console.log("setZoom(): ",v,"zoomControlActive=",zoomControlActive);
       //if(!zoomControlActive)  // Mouse wheel turn on zoom control, autoscale - commented this out just let it autoscale when mouse wheel or drag zoom slider
-      autoAutoscale(100,false); 
+      zoomAutoscale();
       saveSettings();
     }
 

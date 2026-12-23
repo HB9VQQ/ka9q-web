@@ -896,6 +896,27 @@ void control_set_frequency(struct session *sp,char *str) {
   }
 }
 
+// HB9VQQ: radiod's "sam" and "ame" presets mute the audio below 7 dB SNR and open it again above 8 dB,
+// so a fading station stutters. Keep the squelch open in these modes. radiod applies the preset first,
+// whatever the order in the packet.
+static void encode_squelch(uint8_t **bp,char const *preset) {
+  // SNR_SQUELCH follows ENVELOPE in radiod's status.h; older headers still call it UNUSED18
+  enum status_type const snr_squelch = ENVELOPE + 1;
+
+  if(strcasecmp(preset,"sam") == 0 || strcasecmp(preset,"ame") == 0){
+    encode_byte(bp,snr_squelch,0); // use the PLL SNR instead, which is never negative
+    encode_float(bp,SQUELCH_OPEN,-10000); // dB, becomes a power ratio of exactly 0: never closes
+    encode_float(bp,SQUELCH_CLOSE,-10000);
+    // The same thresholds drive the PLL lock detector, which now stays locked, and a locked loop runs at
+    // a tenth of this bandwidth. 100 Hz gives 10 Hz, enough to follow a retune.
+    encode_float(bp,PLL_BW,100);
+  } else if(strcasecmp(preset,"fm") == 0 || strcasecmp(preset,"nfm") == 0){
+    // These presets don't set the thresholds, so put radiod's defaults back after SAM
+    encode_float(bp,SQUELCH_OPEN,8);
+    encode_float(bp,SQUELCH_CLOSE,7);
+  }
+}
+
 void control_set_mode(struct session *sp,char *str) {
   uint8_t cmdbuffer[PKTSIZE];
   uint8_t *bp = cmdbuffer;
@@ -903,6 +924,7 @@ void control_set_mode(struct session *sp,char *str) {
   if(strlen(str) > 0) {
     *bp++ = CMD; // Command
     encode_string(&bp,PRESET,str,strlen(str));
+    encode_squelch(&bp,str);
     encode_int(&bp,OUTPUT_SSRC,sp->ssrc); // Specific SSRC
     encode_int(&bp,COMMAND_TAG,arc4random()); // Append a command tag
     encode_eol(&bp);

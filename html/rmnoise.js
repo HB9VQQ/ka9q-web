@@ -22,9 +22,11 @@
 // ── Constants ──────────────────────────────────────────────────────────────────
 const RM_RATE   = 8000;   // RMNoise wire protocol sample rate
 const RM_FRAME  = 384;    // 64 ms at 8 kHz
-const RM_SERVER = 'wss://s2.rmnoise.com:8766';
-// RM_BASE (https://rmnoise.com) is no longer used for fetch() calls — the Go
-// server-side CORS proxy handles those.  RM_SERVER is still used for WebSocket.
+// Servers as in the rmnoise.com web client v422: all are pinged on connect, the
+// fastest one is used, the others are the fallback if it fails.
+const RM_HOSTS  = ['s2.rmnoise.com', 's3.rmnoise.com', 's4.rmnoise.com'];
+const RM_PROBE_TIMEOUT_MS   = 2000;
+const RM_CONNECT_TIMEOUT_MS = 15000;   // per server, until the data channel is open
 
 // ── DelayBuffer ────────────────────────────────────────────────────────────────
 //
@@ -264,6 +266,8 @@ const rmNoise = {
     pc:               null,    // RTCPeerConnection
     dc:               null,    // RTCDataChannel
     ws:               null,    // WebSocket (signalling)
+    host:             '',      // server in use, one of RM_HOSTS
+    cancelConnect:    null,    // ends a running connection attempt (set while connecting)
 
     // Protocol
     frameNum:         BigInt(0),
@@ -799,32 +803,28 @@ async function rmNoise_connect(username, password, filterNumber) {
 
         rmNoise_log('Credentials received');
 
-        const iceServers = [
-            { urls: 'stun:stun.l.google.com:19302' },
-            {
-                urls:       turnData.uris || [],
-                username:   turnData.username,
-                credential: turnData.password,
-            },
-        ];
+        // ── Pick the fastest server, fall back to the others ───────────────────
+        const ranked = await rmNoise_rankServers();
+        if (attempt !== rmNoise.attempt) return;   // switched off meanwhile
+        if (!ranked.length) throw new Error('No RMNoise server reachable');
+        rmNoise_log('Servers: ' + ranked.map(r => `${rmNoise_shortHost(r.host)} ${Math.round(r.ms)} ms`).join(', '));
 
-        // ── WebSocket signalling ───────────────────────────────────────────────
-        await rmNoise_connectWS(webrtcToken.token, iceServers);
-
-        // The offer is sent, but the data channel may never open (ICE/TURN
-        // failure). Give up after 20 s so the user can retry.
-        setTimeout(() => {
-            if (attempt === rmNoise.attempt && rmNoise.connecting && !rmNoise.ready && rmNoise.enabled) {
-                rmNoise_log('Connection failed: data channel did not open (timeout)');
-                rmNoise_disconnect();
-                rmNoise_setStatus('Failed', 'red');
-                rmNoise.enabled = false;
-                rmNoise_updateButton();
-                rmNoise_syncCheckbox();
+        let lastError = null;
+        for (const { host } of ranked) {
+            try {
+                await rmNoise_connectServer(host, webrtcToken.token, turnData);
+                return;
+            } catch (e) {
+                if (attempt !== rmNoise.attempt) return;   // switched off meanwhile
+                rmNoise_closeSession();
+                lastError = e;
+                rmNoise_log(`${rmNoise_shortHost(host)} failed: ${e.message}`);
             }
-        }, 20000);
+        }
+        throw lastError;
 
     } catch (e) {
+        if (attempt !== rmNoise.attempt) return;   // switched off meanwhile
         console.error('[RMNoise] Connection error:', e);
         rmNoise_log(`Connection failed: ${e.message}`);
         rmNoise_setStatus('Failed', 'red');
@@ -835,18 +835,92 @@ async function rmNoise_connect(username, password, filterNumber) {
     }
 }
 
-async function rmNoise_connectWS(token, iceServers) {
+const rmNoise_shortHost = host => host.split('.')[0];
+
+// Time one ping/pong on the signalling port. Resolves to null if there is no answer.
+function rmNoise_probe(host) {
+    return new Promise(resolve => {
+        const timestamp = Date.now();
+        let ws, t0;
+        const finish = ms => {
+            clearTimeout(timer);
+            if (ws) {
+                ws.onopen = ws.onmessage = ws.onclose = null;
+                ws.onerror = () => {};   // closing a CONNECTING socket can still emit an error
+                ws.close();
+            }
+            resolve(ms);
+        };
+        const timer = setTimeout(() => finish(null), RM_PROBE_TIMEOUT_MS);
+        try {
+            ws = new WebSocket(`wss://${host}:8766`);
+        } catch {
+            return finish(null);
+        }
+        ws.onopen = () => {
+            t0 = performance.now();
+            ws.send(JSON.stringify({ type: 'ping', timestamp }));
+        };
+        ws.onmessage = (ev) => {
+            try {
+                const msg = JSON.parse(ev.data);
+                if (msg.type === 'pong' && msg.timestamp === timestamp) finish(performance.now() - t0);
+            } catch { /* only a matching pong counts */ }
+        };
+        ws.onerror = ws.onclose = () => finish(null);
+    });
+}
+
+// Reachable servers, fastest first
+async function rmNoise_rankServers() {
+    const results = await Promise.all(RM_HOSTS.map(async host => ({ host, ms: await rmNoise_probe(host) })));
+    return results.filter(r => r.ms !== null).sort((a, b) => a.ms - b.ms);
+}
+
+// Connect to one server. Resolves when the data channel is open, rejects on any
+// failure before that. The caller cleans up with rmNoise_closeSession().
+function rmNoise_connectServer(host, token, turnData) {
     return new Promise((resolve, reject) => {
-        const ws = new WebSocket(RM_SERVER);
-        rmNoise.ws = ws;
+        let settled = false;
+        const settle = (fn, arg) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            rmNoise.cancelConnect = null;
+            fn(arg);
+        };
+        const fail  = e => settle(reject, e);
+        const timer = setTimeout(() => fail(new Error('timeout')), RM_CONNECT_TIMEOUT_MS);
+        rmNoise.cancelConnect = () => fail(new Error('cancelled'));
+
+        // The servers only accept their own TURN relay. The account endpoint always
+        // names s2, so build the URL from the chosen host.
+        const iceServers = [{
+            urls:       `turn:${host}:3478?transport=udp`,
+            username:   turnData.username,
+            credential: turnData.password,
+        }];
+
+        rmNoise_log(`Connecting to ${host}…`);
+        const ws = new WebSocket(`wss://${host}:8766`);
+        rmNoise.ws   = ws;
+        rmNoise.host = host;
 
         ws.onopen = () => {
             ws.send(JSON.stringify({ type: 'auth', token }));
         };
 
-        ws.onmessage = async (ev) => {
-            let msg;
-            try { msg = JSON.parse(ev.data); } catch { return; }
+        const pendingCandidates = [];   // arrived before the answer
+        const addCandidate = async (c) => {
+            try {
+                await rmNoise.pc.addIceCandidate(new RTCIceCandidate(c));
+            } catch (e) {
+                console.warn('[RMNoise] ICE candidate error:', e);
+            }
+        };
+
+        const handle = async (msg) => {
+            if (rmNoise.ws !== ws) return;   // session was closed meanwhile
 
             switch (msg.type) {
                 case 'auth_ok':
@@ -855,13 +929,7 @@ async function rmNoise_connectWS(token, iceServers) {
                         type: 'ai_filter_selection',
                         filterNumber: rmNoise.filterNumber,
                     }));
-                    // Set up WebRTC
-                    try {
-                        await rmNoise_setupWebRTC(ws, iceServers);
-                        resolve();
-                    } catch (e) {
-                        reject(e);
-                    }
+                    await rmNoise_setupWebRTC(ws, iceServers, () => settle(resolve), fail);
                     break;
 
                 case 'answer':
@@ -871,17 +939,20 @@ async function rmNoise_connectWS(token, iceServers) {
                             new RTCSessionDescription({ type: 'answer', sdp: ad.sdp })
                         );
                         rmNoise_log('WebRTC answer received');
+                        for (const c of pendingCandidates.splice(0)) await addCandidate(c);
                     }
                     break;
 
                 case 'ice-candidate':
                     if (rmNoise.pc && msg.candidate && msg.candidate.candidate) {
-                        try {
-                            await rmNoise.pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-                        } catch (e) {
-                            console.warn('[RMNoise] ICE candidate error:', e);
-                        }
+                        if (rmNoise.pc.remoteDescription) await addCandidate(msg.candidate);
+                        else pendingCandidates.push(msg.candidate);
                     }
+                    break;
+
+                case 'error':
+                case 'auth_error':
+                    fail(new Error(msg.message || 'rejected by the server'));
                     break;
 
                 case 'ai_filters_list':
@@ -903,47 +974,59 @@ async function rmNoise_connectWS(token, iceServers) {
             }
         };
 
-        ws.onerror = (e) => {
-            reject(new Error('WebSocket error'));
+        // One message at a time: handling is asynchronous and the order matters
+        let queue = Promise.resolve();
+        ws.onmessage = (ev) => {
+            let msg;
+            try { msg = JSON.parse(ev.data); } catch { return; }
+            queue = queue.then(() => handle(msg)).catch(fail);
         };
+
+        ws.onerror = () => fail(new Error('WebSocket error'));
 
         ws.onclose = () => {
             if (rmNoise.ready) {
                 rmNoise_log('WebSocket closed');
                 rmNoise_handleDisconnect();
             } else {
-                // Closed before auth/setup finished: fail the connect attempt,
-                // otherwise 'connecting' stays true and no retry is possible.
-                reject(new Error('WebSocket closed during setup'));
+                fail(new Error('WebSocket closed during setup'));
             }
         };
     });
 }
 
-async function rmNoise_setupWebRTC(ws, iceServers) {
+async function rmNoise_setupWebRTC(ws, iceServers, onOpen, onFail) {
     rmNoise_log('Setting up WebRTC…');
 
-    const pc = new RTCPeerConnection({ iceServers });
+    const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'relay' });
     rmNoise.pc = pc;
+
+    // Ends the attempt at once instead of waiting for the timeout. No effect once connected.
+    pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'failed') onFail(new Error('WebRTC connection failed'));
+    };
 
     const dc = pc.createDataChannel('audio', { ordered: false, maxRetransmits: 0 });
     dc.binaryType = 'arraybuffer';   // must be set before onmessage fires
     rmNoise.dc = dc;
 
     dc.onopen = () => {
-        rmNoise_log('Data channel opened – denoising active');
+        rmNoise_log(`Data channel opened on ${rmNoise.host} – denoising active`);
         rmNoise.ready      = true;
         rmNoise.connecting = false;
-        rmNoise_setStatus('Connected ✓', 'green');
+        rmNoise_setStatus(rmNoise_connectedText(), 'green');
         rmNoise_updateButton();
         rmNoise_syncCheckbox();
         rmNoise_startStatsInterval();
+        onOpen();
     };
 
     dc.onclose = () => {
         if (rmNoise.ready) {
             rmNoise_log('Data channel closed');
             rmNoise_handleDisconnect();
+        } else {
+            onFail(new Error('data channel closed'));
         }
     };
 
@@ -1041,22 +1124,33 @@ function rmNoise_handleDisconnect() {
     rmNoise_stopStatsInterval();
 }
 
+// Close the sockets of the current session. The handlers are removed first, so late
+// events of an old session cannot disturb the next one.
+function rmNoise_closeSession() {
+    const { dc, pc, ws } = rmNoise;
+    rmNoise.dc = rmNoise.pc = rmNoise.ws = null;
+    if (dc) {
+        dc.onopen = dc.onclose = dc.onerror = dc.onmessage = null;
+        try { dc.close(); } catch {}
+    }
+    if (pc) {
+        pc.onicecandidate = pc.onconnectionstatechange = null;
+        try { pc.close(); } catch {}
+    }
+    if (ws) {
+        ws.onopen = ws.onmessage = ws.onclose = null;
+        ws.onerror = () => {};
+        try { ws.close(); } catch {}
+    }
+}
+
 async function rmNoise_disconnect() {
     rmNoise_log('Stopping RMNoise bridge…');
     rmNoise_stopStatsInterval();
 
-    if (rmNoise.dc) {
-        try { rmNoise.dc.close(); } catch {}
-        rmNoise.dc = null;
-    }
-    if (rmNoise.pc) {
-        try { rmNoise.pc.close(); } catch {}
-        rmNoise.pc = null;
-    }
-    if (rmNoise.ws) {
-        try { rmNoise.ws.close(); } catch {}
-        rmNoise.ws = null;
-    }
+    rmNoise.attempt = (rmNoise.attempt || 0) + 1;   // a running connect gives up
+    if (rmNoise.cancelConnect) rmNoise.cancelConnect();
+    rmNoise_closeSession();
 
     rmNoise.ready      = false;
     rmNoise.connecting = false;
@@ -1276,6 +1370,8 @@ function rmNoise_onMixChanged(value) {
 
 // ── UI helpers ─────────────────────────────────────────────────────────────────
 
+const rmNoise_connectedText = () => `Connected ✓ (${rmNoise_shortHost(rmNoise.host)})`;
+
 function rmNoise_setStatus(text, colour) {
     const el = document.getElementById('rmnoise-status-text');
     if (!el) return;
@@ -1445,7 +1541,7 @@ async function rmNoise_updateModeSupport(mode) {
             if (rmNoise.workletNode) {
                 rmNoise.workletNode.port.postMessage({ type: 'bypass', value: false });
             }
-            if (rmNoise.ready) rmNoise_setStatus('Connected ✓', 'green');
+            if (rmNoise.ready) rmNoise_setStatus(rmNoise_connectedText(), 'green');
             const bypassBtn = document.getElementById('rmn-bypass-modal-btn');
             if (bypassBtn) {
                 bypassBtn.textContent = '⏭ Bypass';

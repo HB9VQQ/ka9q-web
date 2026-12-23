@@ -3,10 +3,10 @@
  * HB9VQQ Edition
  *
  * Many stations transmit unbalanced audio, mostly with far too much bass.
- * AutoEQ measures the received voice and compares two bass bands and the treble
- * with the 500-1500 Hz range:
- *   - too much bass is cut (as far as needed, up to EQ_BASS_MAX_CUT)
- *   - missing treble is raised a little (up to EQ_TREBLE_MAX_BOOST)
+ * AutoEQ measures the received voice and compares the bass, the mids and the treble
+ * with a reference range (voice: 700-1500 Hz):
+ *   - too much bass or mids is cut (as far as needed, up to maxCut*)
+ *   - missing treble is raised a little (up to maxBoostTreble)
  *   - a balanced voice passes unchanged
  * AM and SAM use a second profile for broadcast: music keeps its bass, dull audio
  * gets more treble unless that would only raise noise, and the dark side of the tone
@@ -17,11 +17,14 @@
 
 'use strict';
 
-// limit*: average power per Hz relative to 500-1500 Hz, in dB, that still counts as
-// balanced (bass 80-200 Hz and low mids 200-450 Hz: at most, treble: at least)
+// limit*: average power per Hz relative to refBand, in dB, that still counts as balanced
+// (bass 80-200 Hz, low mids 200-450 Hz and mids 450-700 Hz: at most, treble: at least).
+// The voice reference starts above the mids: a boomy voice would otherwise raise its own
+// reference and look balanced.
 const EQ_VOICE = {
-    limitBass: -3, limitLowmid: 3, limitTreble: -6,
-    maxCutBass: 18, maxCutLowmid: 10, maxBoostTreble: 9,   // dB
+    limitBass: 0, limitLowmid: 6, limitMid: 6, limitTreble: -3.5,
+    maxCutBass: 18, maxCutLowmid: 10, maxCutMid: 8, maxBoostTreble: 9,   // dB
+    refBand: [700, 1500],       // Hz
     trebleBand: [1500, 2300],   // Hz
     trebleShelf: 1600,          // Hz
     noiseMargin: 0,             // dB, see _update(); 0 = off
@@ -30,8 +33,9 @@ const EQ_VOICE = {
     gate: 6,                    // dB; measure only while the level is this far above the floor
 };
 const EQ_BROADCAST = {
-    limitBass: 15, limitLowmid: 9, limitTreble: -12,
-    maxCutBass: 6, maxCutLowmid: 4, maxBoostTreble: 8,
+    limitBass: 15, limitLowmid: 9, limitMid: 0, limitTreble: -12,
+    maxCutBass: 6, maxCutLowmid: 4, maxCutMid: 0, maxBoostTreble: 8,   // mids: not touched
+    refBand: [500, 1500],
     trebleBand: [2000, 4000],
     trebleShelf: 2200,
     noiseMargin: 3,
@@ -74,12 +78,14 @@ class AutoEQ {
         };
         this._bass   = filter('lowshelf',  200,  1);
         this._lowmid = filter('peaking',   320,  1);
+        this._mid    = filter('peaking',   570,  1.2);
         this._treble = filter('highshelf', EQ_VOICE.trebleShelf, 1);
 
         this.input.connect(this._analyser);
         this.input.connect(this._bass);
         this._bass.connect(this._lowmid);
-        this._lowmid.connect(this._treble);
+        this._lowmid.connect(this._mid);
+        this._mid.connect(this._treble);
         this._treble.connect(this.output);
 
         this._timer   = null;
@@ -100,7 +106,7 @@ class AutoEQ {
         this._floor = Infinity;
         this._trebleFloor = Infinity;
         this._avg   = null;
-        this._apply(0, 0, 0, 0);
+        this._apply(0, 0, 0, 0, 0);
     }
 
     /** One line for the listener: what the equalizer is doing right now. */
@@ -111,9 +117,9 @@ class AutoEQ {
         if (this.ctx.state !== 'running') return 'waiting for audio';
         if (this._ticks < EQ_MIN_TICKS) return 'measuring…';
         const dB = (v) => { const r = Math.round(v) || 0; return (r > 0 ? '+' : '') + r + ' dB'; };
-        const { bass, lowmid, treble } = this.gains;
-        if (![bass, lowmid, treble].some((v) => Math.round(v))) return 'balanced, no correction';
-        return `Bass ${dB(bass)}, low mids ${dB(lowmid)}, treble ${dB(treble)}`;
+        const { bass, lowmid, mid, treble } = this.gains;
+        if (![bass, lowmid, mid, treble].some((v) => Math.round(v))) return 'balanced, no correction';
+        return `Bass ${dB(bass)}, low mids ${dB(lowmid)}, mids ${dB(mid)}, treble ${dB(treble)}`;
     }
 
     start() {
@@ -126,11 +132,12 @@ class AutoEQ {
         this.reset();
     }
 
-    _apply(bass, lowmid, treble, makeup) {
-        this.gains = { bass, lowmid, treble, makeup };
+    _apply(bass, lowmid, mid, treble, makeup) {
+        this.gains = { bass, lowmid, mid, treble, makeup };
         const t = this.ctx.currentTime;
         this._bass.gain.setTargetAtTime(bass, t, EQ_GLIDE_S);
         this._lowmid.gain.setTargetAtTime(lowmid, t, EQ_GLIDE_S);
+        this._mid.gain.setTargetAtTime(mid, t, EQ_GLIDE_S);
         this._treble.gain.setTargetAtTime(treble, t, EQ_GLIDE_S);
         this.output.gain.setTargetAtTime(Math.pow(10, makeup / 20), t, EQ_GLIDE_S);
     }
@@ -143,6 +150,14 @@ class AutoEQ {
         let sum = 0;
         for (let i = from; i <= to; i++) sum += Math.pow(10, this._spec[i] / 10);
         return sum / (to - from + 1);
+    }
+
+    /** Total power from the band means; the mids count only where they are not in refBand. */
+    _power(b, l, d, m, h) {
+        const pr = this._profile;
+        const [r0, r1] = pr.refBand;
+        const [t0, t1] = pr.trebleBand;
+        return b * 120 + l * 250 + d * (r0 >= 700 ? 250 : 0) + m * (r1 - r0) + h * (t1 - t0);
     }
 
     _tick() {
@@ -162,14 +177,13 @@ class AutoEQ {
         }
 
         this._analyser.getFloatFrequencyData(this._spec);
-        const [t0, t1] = pr.trebleBand;
-        const now   = [this._band(80, 200), this._band(200, 450), this._band(500, 1500), this._band(t0, t1)];
-        const total = now[0] * 120 + now[1] * 250 + now[2] * 1000 + now[3] * (t1 - t0);
-        const level = 10 * Math.log10(total);
+        const now   = [this._band(80, 200), this._band(200, 450), this._band(450, 700),
+                       this._band(...pr.refBand), this._band(...pr.trebleBand)];
+        const level = 10 * Math.log10(this._power(...now));
         if (!isFinite(level) || level < -120) return;   // silence, or volume at 0
 
         this._floor = Math.min(level, this._floor + EQ_FLOOR_RISE);
-        this._trebleFloor = Math.min(10 * Math.log10(now[3]), this._trebleFloor + EQ_FLOOR_RISE);
+        this._trebleFloor = Math.min(10 * Math.log10(now[4]), this._trebleFloor + EQ_FLOOR_RISE);
         if (level < this._floor + pr.gate) return;       // pause between words, only noise
 
         this._ticks++;
@@ -183,11 +197,12 @@ class AutoEQ {
         if (!this._avg || this._ticks < EQ_MIN_TICKS) return;
 
         const pr = this._profile;
-        const [b, l, m, h] = this._avg;
+        const [b, l, d, m, h] = this._avg;
         const rel    = (p) => 10 * Math.log10(p / m);
         const clamp  = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
         const bass   = clamp(pr.limitBass   - this.tone - rel(b), -pr.maxCutBass, 0);
         const lowmid = clamp(pr.limitLowmid - this.tone - rel(l), -pr.maxCutLowmid, 0);
+        const mid    = clamp(pr.limitMid    - this.tone - rel(d), -pr.maxCutMid, 0);
 
         // Treble that hardly rises above its own floor is noise: do not boost it
         let maxBoost = pr.maxBoostTreble;
@@ -196,12 +211,11 @@ class AutoEQ {
         if (pr.darkCutsTreble) treble += Math.min(0, this.tone);
 
         const lin    = (dB) => Math.pow(10, dB / 10);
-        const width  = pr.trebleBand[1] - pr.trebleBand[0];
-        const before = b * 120 + l * 250 + m * 1000 + h * width;
-        const after  = b * 120 * lin(bass) + l * 250 * lin(lowmid) + m * 1000 + h * width * lin(treble);
+        const before = this._power(b, l, d, m, h);
+        const after  = this._power(b * lin(bass), l * lin(lowmid), d * lin(mid), m, h * lin(treble));
         const makeup = clamp(10 * Math.log10(before / after), 0, EQ_MAKEUP_MAX);
 
-        this._apply(bass, lowmid, treble, makeup);
+        this._apply(bass, lowmid, mid, treble, makeup);
     }
 }
 

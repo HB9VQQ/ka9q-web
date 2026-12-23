@@ -293,7 +293,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now rmnoise-proxy
 ```
 
-Users must have their own [rmnoise.com](https://rmnoise.com/users2/register) account.
+Users must have their own [rmnoise.com](https://rmnoise.com/register/) account.
 
 ### Optional: BCL station database
 

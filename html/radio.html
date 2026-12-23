@@ -187,12 +187,6 @@ body::before {
   color:var(--teal-dim); align-self:flex-end; padding-bottom:4px;
 }
 
-/* VFO label */
-.vfo-lbl {
-  position:absolute; top:3px; left:0;
-  font-family:var(--f-mono); font-size:8px; color:var(--txt-dim); letter-spacing:0.15em;
-}
-
 /* Nudge + SET */
 .nudge-group {
   display:flex; align-items:center; gap:2px; padding:0 12px;
@@ -451,7 +445,6 @@ input[type=range]::-webkit-slider-thumb {
 <div id="freq-strip">
 
   <div class="freq-block">
-    <span class="vfo-lbl">VFO·A</span>
     <input id="freq" type="text" value="" title="Frequency kHz — Enter to tune" onkeydown="if(event.key==='Enter'){setFrequencyW();}" onclick="this.select()">
     <span class="freq-unit">kHz</span>
   </div>

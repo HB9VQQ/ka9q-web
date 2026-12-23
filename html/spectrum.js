@@ -1678,9 +1678,11 @@ Spectrum.prototype.onKeypress = function(e) {
         saveSettings();
     } else if (e.key == "i") {
         ws.send("Z:+:"+document.getElementById('freq').value);
+        zoomAutoscale();
         saveSettings();
     } else if (e.key == "o") {
         ws.send("Z:-:"+document.getElementById('freq').value);
+        zoomAutoscale();
         saveSettings();
     } else if (e.key == "a") {
         // In fullscreen, 'a' triggers autoscale as if the Autoscale button was pressed

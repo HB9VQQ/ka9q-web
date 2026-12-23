@@ -266,15 +266,22 @@ const _savedRegion = localStorage.getItem("dx_region");
   fetch((window.STATION_CONFIG && STATION_CONFIG.solarApiUrl) || 'https://dxmap.hb9vqq.ch/data/eu_v4.json')
     .then(r => r.json())
     .then(d => {
-      const s = d.solar;
-      setSolPill('SFI',  Math.round(s.sfi),
-                         s.sfi >= 150 ? 'ok' : s.sfi >= 100 ? 'warn' : 'bad');
-      setSolPill('KP',   Math.round(s.kp),
-                         s.kp < 4 ? 'ok' : s.kp < 6 ? 'warn' : 'bad');
-      setSolPill('SWS',  Math.round(s.velocity) + ' km/s',
-                         s.velocity < 500 ? 'ok' : s.velocity < 600 ? 'warn' : 'bad');
-      setSolPill('DRAP', s.drap_sunlit < 1 ? 'CLEAR' : Math.round(s.drap_sunlit) + ' MHz',
-                         s.drap_sunlit < 10 ? 'ok' : s.drap_sunlit < 20 ? 'warn' : 'bad');
+      const s = d.solar || {};
+      // A missing or null value shows as a neutral dash, never as NaN, and never
+      // as 0 (null < 1 is true in JS, so a null DRAP would read as CLEAR).
+      const pill = (label, raw, format, level) => {
+        const v = parseFloat(raw);
+        if (Number.isFinite(v)) setSolPill(label, format(v), level(v));
+        else setSolPill(label, '–', 'nodata');
+      };
+      pill('SFI',  s.sfi,         v => Math.round(v),
+                                  v => v >= 150 ? 'ok' : v >= 100 ? 'warn' : 'bad');
+      pill('KP',   s.kp,          v => Math.round(v),
+                                  v => v < 4 ? 'ok' : v < 6 ? 'warn' : 'bad');
+      pill('SWS',  s.velocity,    v => Math.round(v) + ' km/s',
+                                  v => v < 500 ? 'ok' : v < 600 ? 'warn' : 'bad');
+      pill('DRAP', s.drap_sunlit, v => v < 1 ? 'CLEAR' : Math.round(v) + ' MHz',
+                                  v => v < 10 ? 'ok' : v < 20 ? 'warn' : 'bad');
     })
     .catch(() => {}); // silently ignore fetch failures — pills keep last value
   setTimeout(updateSolarPills, 5 * 60 * 1000);

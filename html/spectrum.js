@@ -1677,11 +1677,11 @@ Spectrum.prototype.onKeypress = function(e) {
         }
         saveSettings();
     } else if (e.key == "i") {
-        ws.send("Z:+:"+document.getElementById('freq').value);
+        sendZoom("Z:+:"+document.getElementById('freq').value);
         zoomAutoscale();
         saveSettings();
     } else if (e.key == "o") {
-        ws.send("Z:-:"+document.getElementById('freq').value);
+        sendZoom("Z:-:"+document.getElementById('freq').value);
         zoomAutoscale();
         saveSettings();
     } else if (e.key == "a") {

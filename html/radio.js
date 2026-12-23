@@ -1225,13 +1225,21 @@
       autoAutoscale(0, true);
     }
 
+    // HB9VQQ: zoom around the tuned frequency. The server keeps its old center as long as the tuned
+    // frequency is in view, so the tune line drifted to the edge while zooming in. The center goes
+    // first: with the zoom command the server then limits it to the receiver's range.
+    function sendZoom(cmd) {
+      ws.send("Z:c:" + document.getElementById('freq').value);
+      ws.send(cmd);
+    }
+
     function zoomin() {
       // Show warning if overlays are loaded
       if (spectrum && spectrum._overlayTraces && spectrum._overlayTraces.length > 0) {
         //alertOverlayMisalignment();
         spectrum.clearOverlayTrace();
       }
-      ws.send("Z:+:"+document.getElementById('freq').value);
+      sendZoom("Z:+:"+document.getElementById('freq').value);
       //console.log("zoomed in from",document.getElementById("zoom_level").valueAsNumber);
       //console.log("zoomin(): ",document.getElementById('freq').value);
       zoomAutoscale();
@@ -1244,7 +1252,7 @@
         //alertOverlayMisalignment();
         spectrum.clearOverlayTrace();
       }
-      ws.send("Z:-:"+document.getElementById('freq').value);
+      sendZoom("Z:-:"+document.getElementById('freq').value);
       //console.log("zoomed out from ",document.getElementById("zoom_level").valueAsNumber);
       //console.log("zoomout(): ",document.getElementById('freq').value);
       zoomAutoscale();
@@ -1286,7 +1294,7 @@
         //alertOverlayMisalignment();
         spectrum.clearOverlayTrace();
       }
-      ws.send(`Z:${v}`);
+      sendZoom(`Z:${v}`);
       //console.log("setZoom(): ",v,"zoomControlActive=",zoomControlActive);
       //if(!zoomControlActive)  // Mouse wheel turn on zoom control, autoscale - commented this out just let it autoscale when mouse wheel or drag zoom slider
       zoomAutoscale();

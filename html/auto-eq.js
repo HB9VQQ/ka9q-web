@@ -103,6 +103,19 @@ class AutoEQ {
         this._apply(0, 0, 0, 0);
     }
 
+    /** One line for the listener: what the equalizer is doing right now. */
+    get status() {
+        const modeEl = document.getElementById('mode');
+        const mode   = ((modeEl && modeEl.value) || '').toLowerCase();
+        if (EQ_SKIP_MODES.has(mode)) return 'not used in this mode';
+        if (this.ctx.state !== 'running') return 'waiting for audio';
+        if (this._ticks < EQ_MIN_TICKS) return 'measuring…';
+        const dB = (v) => { const r = Math.round(v) || 0; return (r > 0 ? '+' : '') + r + ' dB'; };
+        const { bass, lowmid, treble } = this.gains;
+        if (![bass, lowmid, treble].some((v) => Math.round(v))) return 'balanced, no correction';
+        return `Bass ${dB(bass)}, low mids ${dB(lowmid)}, treble ${dB(treble)}`;
+    }
+
     start() {
         if (!this._timer) this._timer = setInterval(() => this._tick(), EQ_TICK_MS);
     }

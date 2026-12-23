@@ -635,7 +635,7 @@ input[type=range]::-webkit-slider-thumb {
               onclick="toggleCompressor()" style="padding:3px 8px">&#128266; Compress</button>
       <!-- ── HB9VQQ END: compressor button ── -->
       <button id="autonotch-btn" class="cbtn" onclick="toggleAutoNotch()" style="padding:3px 8px">Notch</button>
-      <button id="autoeq-btn" class="cbtn" title="Auto EQ — cuts excessive bass and balances the voice of each station"
+      <button id="autoeq-btn" class="cbtn"
               onclick="toggleAutoEq()" style="padding:3px 8px">EQ</button>
       <input type="range" id="autoeq-tone" min="-8" max="8" step="1" value="0"
              style="width:50px;margin-right:0;display:none" title="Tone: darker ↔ brighter (double-click: neutral)"
@@ -1209,6 +1209,8 @@ window.addEventListener('load', function() {
 <!-- ── HB9VQQ END: auto notch toggle ── -->
 
 <!-- ── HB9VQQ BEGIN: auto EQ toggle ── -->
+<div id="autoeq-tip" style="display:none; position:fixed; z-index:600; pointer-events:none; white-space:pre-line;
+     background:var(--ink3); color:#dde; border:1px solid var(--rule2); border-radius:3px; padding:4px 8px; font:12px var(--f-ui)"></div>
 <script>
 function updateAutoEqButton() {
     var btn = document.getElementById('autoeq-btn');
@@ -1217,22 +1219,44 @@ function updateAutoEqButton() {
     btn.style.background = on ? '#2d5a27' : '';
     btn.style.color = on ? '#7fff6e' : '';
     document.getElementById('autoeq-tone').style.display = on ? '' : 'none';
-    var g = on && window._pcmPlayer && window._pcmPlayer._eq ? window._pcmPlayer._eq.gains : null;
-    btn.title = !on ? 'Auto EQ — cuts excessive bass and balances the voice of each station'
-        : 'Auto EQ ON — click to disable' + (g ? '\nBass ' + g.bass.toFixed(0) + ' dB, low mids ' +
-          g.lowmid.toFixed(0) + ' dB, treble +' + g.treble.toFixed(0) + ' dB' : '');
+}
+// Live tooltip: a title attribute does not change while it is shown
+function showAutoEqTip() {
+    var btn = document.getElementById('autoeq-btn');
+    var tip = document.getElementById('autoeq-tip');
+    var on  = localStorage.getItem('autoEqEnabled') !== '0';
+    var eq  = window._pcmPlayer && window._pcmPlayer._eq;
+    tip.textContent = !on ? 'Auto EQ — cuts excessive bass and balances the voice of each station'
+        : 'Auto EQ ON — click to disable\n' + (eq ? eq.status : 'not running');
+    tip.style.display = 'block';
+    var r = btn.getBoundingClientRect();
+    tip.style.left = Math.max(4, Math.min(r.left, window.innerWidth - tip.offsetWidth - 4)) + 'px';
+    tip.style.top  = Math.max(4, r.top - tip.offsetHeight - 6) + 'px';
 }
 function toggleAutoEq() {
     var p = window._pcmPlayer;
     if (!p) return;
     p.setAutoEq(localStorage.getItem('autoEqEnabled') === '0');
     updateAutoEqButton();
+    if (document.getElementById('autoeq-tip').style.display === 'block') showAutoEqTip();
 }
 window.addEventListener('load', function() {
     document.getElementById('autoeq-tone').value = localStorage.getItem('autoEqTone') || 0;
     updateAutoEqButton();
-    // Refresh the correction shown in the tooltip
-    document.getElementById('autoeq-btn').addEventListener('mouseenter', updateAutoEqButton);
+    // Tooltip over the button and the tone slider, refreshed while the mouse is there
+    var timer = null;
+    ['autoeq-btn', 'autoeq-tone'].forEach(function(id) {
+        var el = document.getElementById(id);
+        el.addEventListener('mouseenter', function() {
+            clearInterval(timer);
+            showAutoEqTip();
+            timer = setInterval(showAutoEqTip, 250);
+        });
+        el.addEventListener('mouseleave', function() {
+            clearInterval(timer);
+            document.getElementById('autoeq-tip').style.display = 'none';
+        });
+    });
 });
 </script>
 <!-- ── HB9VQQ END: auto EQ toggle ── -->

@@ -192,7 +192,7 @@ class SamSide {
      */
     constructor(setEdges, onChange, startStation) {
         this.picker    = new SidebandPicker();
-        this.choice    = localStorage.getItem('samSide') || 'auto';   // auto|both|upper|lower
+        this.choice    = 'auto';     // auto|upper|lower, the latter from filter edges set by hand
         this.active    = false;
         this._full     = { low: -5000, high: 5000 };
         this._setEdges = setEdges;
@@ -223,6 +223,7 @@ class SamSide {
             this._startStation(null, mode);
         }
         this.active = mode === 'sam';
+        this.choice = 'auto';
         this._full  = { low: -5000, high: 5000 };
         this.picker.reset();
         this._applied = 'both';
@@ -241,14 +242,6 @@ class SamSide {
         } else if (this.station) {
             this._leaveStation();
         }
-        this._onChange();
-    }
-
-    setChoice(choice) {
-        this.choice = choice;
-        localStorage.setItem('samSide', choice);
-        this.picker.reset();
-        if (this.active) this._apply();
         this._onChange();
     }
 
@@ -271,16 +264,10 @@ class SamSide {
         if (one) {
             const w = Math.max(-low, high, 2 * SIDE_SKIP_HZ);
             this._full = { low: -w, high: w };
-            if (one !== this.side) {
-                this.choice = one;
-                localStorage.setItem('samSide', one);
-            }
+            if (one !== this.side) this.choice = one;
         } else {
             this._full = { low, high };
-            if (this.choice !== 'auto') {
-                this.choice = 'both';
-                localStorage.setItem('samSide', 'both');
-            }
+            this.choice = 'auto';
             this.picker.reset();
         }
         this._applied = this.side;

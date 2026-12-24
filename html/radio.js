@@ -240,20 +240,14 @@
       var coChannel = window.CoChannel ? new CoChannel(updateSamSideControl) : null;
 
       function updateSamSideControl() {
-        const sel = document.getElementById('sam-side');
-        if (!sel || !samSide) return;
-        sel.style.display = samSide.active ? '' : 'none';
-        sel.value = samSide.choice;
-        sel.disabled = !!samSide.station;   // needs both sidebands
-        sel.options[0].textContent = samSide.choice === 'auto' && samSide.active && !samSide.station
-          ? 'Auto: ' + samSide.side : 'Auto';
-        sel.title = 'Sidebands used in SAM. Auto: only the cleaner one if the other has interference\n' +
-          samSide.describe();
-        const st = document.getElementById('sam-station');
-        st.style.display = samSide.active && coChannel ? '' : 'none';
-        st.value = samSide.station || '';
-        st.title = 'Separates two stations on the same frequency, A is the stronger one ' +
-          '(starts after some seconds, about 2 s delay)\n' + (coChannel ? coChannel.describe() : '');
+        const box = document.getElementById('sam-controls');
+        if (!box || !samSide) return;
+        box.style.display = samSide.active && coChannel ? '' : 'none';
+        const sel = document.getElementById('sam-station');
+        sel.value = samSide.station || '';
+        sel.title = 'A / B: separates two stations on the same frequency, A is the stronger one ' +
+          '(starts after some seconds, about 2 s delay)\n' +
+          (samSide.station ? coChannel.describe() : samSide.describe());
       }
 // ── HB9VQQ END: SAM sideband selection ──
 

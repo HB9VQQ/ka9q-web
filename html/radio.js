@@ -494,6 +494,7 @@
             var dataBuffer = evt.data.slice(i,data.byteLength);
             if (4 == bin_precision_bytes) {
               const arr = new Float32Array(dataBuffer);
+              if (!spectrumIsPlausible(arr)) break; // HB9VQQ
               spectrum.addData(arr);
             }
             else if (2 == bin_precision_bytes) {
@@ -595,6 +596,18 @@
           }
         }
       }
+
+// ── HB9VQQ BEGIN: skip broken spectra ──
+      // radiod can answer before it has computed the first spectrum of a new channel. The
+      // bins then hold random memory. One such packet hitting the autoscale set the scale to
+      // +145 dB, and a NaN in the average blanked the trace.
+      function spectrumIsPlausible(bins) {
+        for (let k = 0; k < bins.length; k++) {
+          if (!(bins[k] > -250 && bins[k] < 50)) return false;   // dBm; also false for NaN
+        }
+        return true;
+      }
+// ── HB9VQQ END: skip broken spectra ──
 
       function on_ws_error(evt) {
         console.log("WebSocket error:", evt);

@@ -10,6 +10,7 @@
 <script src="auto-eq.js"></script>
 <script src="auto-notch.js"></script>
 <script src="sam-side.js"></script>
+<script src="co-channel.js"></script>
 <script src="pcm-player.js"></script>
 <script src="radio.js"></script>
 <script src="smeter.js" defer></script>
@@ -466,15 +467,19 @@ input[type=range]::-webkit-slider-thumb {
     </select>
   </div>
 
+  <div class="fs" id="sam-controls" style="display:none" onmouseenter="updateSamSideControl()">
+    <span class="lbl">Station</span>
+    <select id="sam-station" class="sel" onchange="samSide.setStation(this.value)">
+      <option value="">All</option><option value="a">A</option><option value="b">B</option>
+    </select>
+  </div>
+
   <div class="fs">
     <span class="lbl">Filter Hz</span>
     <input id="filterLowInput"  type="number" class="num-inp" step="100" value="-1500" title="Filter low edge Hz" style="width:66px !important">
     <span style="color:var(--rule2);font-size:10px">↔</span>
     <input id="filterHighInput" type="number" class="num-inp" step="100" value="1500"  title="Filter high edge Hz" style="width:66px !important">
     <button id="edge_button" class="cbtn" onclick="sendFilterEdges()" style="padding:2px 6px;margin-left:2px" title="Send filter edges">Edge</button>
-    <select id="sam-side" class="sel" style="display:none;margin-left:2px" onchange="samSide.setChoice(this.value)" onmouseenter="updateSamSideControl()">
-      <option value="auto">Auto</option><option value="both">Both</option><option value="upper">Upper</option><option value="lower">Lower</option>
-    </select>
   </div>
 
   <div class="fs">

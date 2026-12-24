@@ -227,17 +227,31 @@
         document.getElementById('filterLowInput').value  = low;
         document.getElementById('filterHighInput').value = high;
         ws.send('e:' + low + ':' + high);
-      }, updateSamSideControl) : null;
+      }, updateSamSideControl, function(station, mode) {
+        // Separating two stations needs the I/Q signal; for the user the mode is still SAM
+        if (station) {
+          if (!coChannel.running) ws.send('M:iq');
+          coChannel.start(station);
+        } else {
+          coChannel.stop(mode);
+          if (mode === 'sam') ws.send('M:sam');
+        }
+      }) : null;
+      var coChannel = window.CoChannel ? new CoChannel(updateSamSideControl) : null;
 
       function updateSamSideControl() {
-        const sel = document.getElementById('sam-side');
-        if (!sel || !samSide) return;
-        sel.style.display = samSide.active ? '' : 'none';
-        sel.value = samSide.choice;
-        sel.options[0].textContent = samSide.choice === 'auto' && samSide.active
-          ? 'Auto: ' + samSide.side : 'Auto';
-        sel.title = 'Sidebands used in SAM. Auto: only the cleaner one if the other has interference\n' +
-          samSide.describe();
+        const box = document.getElementById('sam-controls');
+        if (!box || !samSide) return;
+        box.style.display = samSide.active && coChannel ? '' : 'none';
+        const sel = document.getElementById('sam-station');
+        sel.value = samSide.station || '';
+        ['a', 'b'].forEach(function(s, i) {
+          sel.options[i + 1].textContent = s.toUpperCase() +
+            (samSide.station === s && coChannel && coChannel.searching ? ' \u2026' : '');
+        });
+        sel.title = 'A / B: separates two stations on the same frequency, A is the stronger one ' +
+          '(normal audio until both are found, then about 2 s delay)\n' +
+          (samSide.station ? coChannel.describe() : samSide.describe());
       }
 // ── HB9VQQ END: SAM sideband selection ──
 
@@ -570,7 +584,8 @@
                 audio_data[i+1]=tmp;
               }
               // push onto audio queue
-              player.feed(audio_data);
+              if (coChannel) audio_data = coChannel.process(audio_data, timestamp); // HB9VQQ
+              if (audio_data) player.feed(audio_data);
               break;
             default:
               console.log("received unknown type:"+type.toString(16));

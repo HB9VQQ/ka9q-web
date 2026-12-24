@@ -76,8 +76,16 @@
 
 * **Avoids interference from the neighbouring channel** — compares the two sidebands of an AM station and uses only the cleaner one while the other has interference
 * Uses both sidebands on a clean channel, where they are up to 3 dB better than one
-* List next to the filter edges, visible in SAM: Auto (default), Both, Upper, Lower; tooltip shows the reason
-* Auto needs both sidebands in the visible spectrum (zoomed in to 250 Hz per bin or finer); decides about 6 s after tuning
+* Works by itself; hold the mouse over the **Station** list to see why a sideband was chosen
+* To force one sideband, set the filter edges by hand, e.g. -100 to 5000; equal edges go back to automatic
+* Needs both sidebands in the visible spectrum (zoomed in to 250 Hz per bin or finer); decides about 6 s after tuning
+
+### Two stations on one frequency (`co-channel.js`)
+The list **Station** (All / A / B) next to the mode, visible in SAM, separates two AM stations whose carriers
+are at least 2 Hz apart (e.g. 648 kHz). A is the stronger one when the separation starts. Normal audio goes on
+for some seconds until both are found ("…" in the list); the separated audio is about 2 s late. Tuning goes
+back to normal SAM. The page uses the `iq` preset meanwhile and computes
+in a Web Worker. Hold the mouse over the list to see the carriers that were found.
 
 ### BCL/SWL broadcast listener features
 
@@ -229,6 +237,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/auto-eq.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/auto-notch.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/sam-side.js` | `/usr/local/share/ka9q-web/html/` |
+| `html/co-channel.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-ui.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-init.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |

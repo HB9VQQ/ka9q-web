@@ -185,22 +185,27 @@ class SidebandPicker {
 
 class SamSide {
     /**
-     * @param {function(number, number)} setEdges  sends the filter edges in Hz
-     * @param {function()}               onChange  the display needs an update
+     * @param {function(number, number)} setEdges    sends the filter edges in Hz
+     * @param {function()}               onChange    the display needs an update
+     * @param {function(string|null)}    setStation  separate two stations and play this
+     *                                               one ('a' | 'b'), null: back to SAM
      */
-    constructor(setEdges, onChange) {
+    constructor(setEdges, onChange, setStation) {
         this.picker    = new SidebandPicker();
         this.choice    = localStorage.getItem('samSide') || 'auto';   // auto|both|upper|lower
         this.active    = false;
         this._full     = { low: -5000, high: 5000 };
         this._setEdges = setEdges;
         this._onChange = onChange;
+        this._setStation = setStation;
+        this.station   = null;   // only for the current frequency, not saved
         this._freq     = null;
         this._applied  = 'both';
         this._sentAt   = 0;
     }
 
     get side() {
+        if (this.station) return 'both';
         return this.choice === 'auto' ? this.picker.side : this.choice;
     }
 
@@ -213,6 +218,10 @@ class SamSide {
 
     /** A mode was selected: the server starts it with its default filter. */
     setMode(mode) {
+        if (this.station) {
+            this.station = null;
+            this._setStation(null, mode);
+        }
         this.active = mode === 'sam';
         this._full  = { low: -5000, high: 5000 };
         this.picker.reset();
@@ -223,6 +232,15 @@ class SamSide {
     }
 
     setChoice(choice) {
+        if (choice === 'a' || choice === 'b') {
+            this.station  = choice;
+            this._applied = 'both';
+            this._setStation(choice, 'sam');
+            this._setEdges(this._full.low, this._full.high);
+            this._onChange();
+            return;
+        }
+        if (this.station) this._leaveStation();
         this.choice = choice;
         localStorage.setItem('samSide', choice);
         this.picker.reset();
@@ -230,8 +248,21 @@ class SamSide {
         this._onChange();
     }
 
+    /** Back to normal SAM: the server starts it with its default filter. */
+    _leaveStation() {
+        this.station  = null;
+        this._applied = 'both';
+        this._setStation(null, 'sam');
+        this._setEdges(this._full.low, this._full.high);
+    }
+
     /** The user set the filter by hand. Returns the edges to use. */
     userEdges(low, high) {
+        if (this.station) {      // both sidebands are needed
+            const w = Math.max(-low, high, 2 * SIDE_SKIP_HZ);
+            this._full = { low: -w, high: w };
+            return this.edges;
+        }
         const one = high < SIDE_SKIP_HZ ? 'lower' : low > -SIDE_SKIP_HZ ? 'upper' : null;
         if (one) {
             const w = Math.max(-low, high, 2 * SIDE_SKIP_HZ);
@@ -260,7 +291,12 @@ class SamSide {
         if (freqHz !== this._freq) {
             this._freq = freqHz;
             this.picker.reset();
+            if (this.station) {  // the choice belongs to the stations of the old frequency
+                this._leaveStation();
+                this._onChange();
+            }
         }
+        if (this.station) return;
         if (this.choice === 'auto') {
             const width = Math.min(-this._full.low, this._full.high);
             this.picker.update(dB, lowHz, binHz, freqHz, width, Date.now() / 1000);

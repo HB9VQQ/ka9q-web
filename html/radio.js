@@ -227,17 +227,29 @@
         document.getElementById('filterLowInput').value  = low;
         document.getElementById('filterHighInput').value = high;
         ws.send('e:' + low + ':' + high);
-      }, updateSamSideControl) : null;
+      }, updateSamSideControl, function(station, mode) {
+        // Separating two stations needs the I/Q signal; for the user the mode is still SAM
+        if (station) {
+          if (!coChannel.running) ws.send('M:iq');
+          coChannel.start(station);
+        } else {
+          coChannel.stop(mode);
+          if (mode === 'sam') ws.send('M:sam');
+        }
+      }) : null;
+      var coChannel = window.CoChannel ? new CoChannel(updateSamSideControl) : null;
 
       function updateSamSideControl() {
         const sel = document.getElementById('sam-side');
         if (!sel || !samSide) return;
         sel.style.display = samSide.active ? '' : 'none';
-        sel.value = samSide.choice;
-        sel.options[0].textContent = samSide.choice === 'auto' && samSide.active
+        sel.value = samSide.station || samSide.choice;
+        sel.options[0].textContent = samSide.choice === 'auto' && samSide.active && !samSide.station
           ? 'Auto: ' + samSide.side : 'Auto';
         sel.title = 'Sidebands used in SAM. Auto: only the cleaner one if the other has interference\n' +
-          samSide.describe();
+          'Station A / B: separates two stations on the same frequency, A is the stronger one ' +
+          '(starts after some seconds, about 2 s delay)\n' +
+          (samSide.station ? coChannel.describe() : samSide.describe());
       }
 // ── HB9VQQ END: SAM sideband selection ──
 
@@ -570,7 +582,8 @@
                 audio_data[i+1]=tmp;
               }
               // push onto audio queue
-              player.feed(audio_data);
+              if (coChannel) audio_data = coChannel.process(audio_data, timestamp); // HB9VQQ
+              if (audio_data) player.feed(audio_data);
               break;
             default:
               console.log("received unknown type:"+type.toString(16));

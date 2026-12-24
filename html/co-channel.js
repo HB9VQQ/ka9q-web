@@ -24,7 +24,7 @@ const CC_MIN_GAP_HZ = 2;       // closer carriers can't be told apart
 const CC_MIN_DB     = -30;     // second carrier relative to the first
 const CC_SNR_DB     = 12;      // carrier above the median of the search range
 const CC_FOLLOW_HZ  = 0.6;     // per second
-const CC_LOST_S     = 10;      // keep a faded carrier this long
+const CC_LOST_S     = 30;      // keep a faded carrier this long
 const CC_FIRST_S    = 3;       // first search after this time
 const CC_SPAN_S     = 8;       // and over at most this time
 const CC_AHEAD      = 0.8 * CC_CRATE;   // samples the carrier filter may look ahead
@@ -39,7 +39,9 @@ const CC_NOISE_S    = 3;
 const CC_IN_LINE    = 0.06;    // sine of the angle between carriers pointing the same way
 const CC_BANDS      = [60, 90, 170, 260, 360, 480, 620, 780, 960, 1160, 1380, 1640,
                        1940, 2280, 2660, 3080, 3540, 4050, 4600];
+const CC_LOUDEST    = 0.6;     // rms limit of a station, 1 = full modulation of the carrier
 const CC_LEVEL      = 0.25;    // output level of the carrier, like the "sam" preset
+const CC_WEAK_DB    = 15;      // a station this far below the other is mostly noise
 const CC_WAIT_S     = 6;       // wait this long for a second carrier
 const CC_BLEND      = 1800;    // samples to fade from the normal to the separated audio
 
@@ -99,6 +101,8 @@ class CoChannelSeparator {
         this._searched = 0;
         this._noise = null;
         this._tail  = null;
+        this._gainA = [1];               // see _limit()
+        this._gainB = [1];
     }
 
     /** What was found: null while searching, else the carriers relative to the dial. */
@@ -214,7 +218,9 @@ class CoChannelSeparator {
         if (this._tracks.length !== 1) return;
         const a = this._tracks[0];
         const p = peaks.find((c) => Math.abs(c.hz - a.hz) >= CC_MIN_GAP_HZ && c.dB > a.dB + CC_MIN_DB);
-        if (p && this._maybe && Math.abs(this._maybe.hz - p.hz) < CC_FOLLOW_HZ) {
+        const again = p && this._maybe && Math.abs(this._maybe.hz - p.hz) < CC_FOLLOW_HZ;
+        // A stronger one needs no second look: its audio must not be taken for that of a
+        if (again || (p && p.dB > a.dB)) {
             this._tracks.push({ ...p, seen: this._searched });
             // By frequency, so that a station keeps its letter when fading changes the levels
             this._tracks.sort((x, y) => y.hz - x.hz);
@@ -377,7 +383,37 @@ class CoChannelSeparator {
             }
             return out;
         };
-        return { a: mix(a, old && old.a), b: b && mix(b, old && (old.b || old.a)) };
+        return {
+            a: this._limit(mix(a, old && old.a), this._gainA),
+            b: b && this._limit(mix(b, old && (old.b || old.a)), this._gainB),
+        };
+    }
+
+    /**
+     * The audio is measured relative to the carrier.  When fading takes the carrier but
+     * not the audio, or a carrier was mistaken, it would come out far too loud.
+     * @param {number[]} state  gain at the end of the block before
+     */
+    _limit(x, state) {
+        const step = 300, n = x.length / step, power = [];
+        for (let w = 0; w < n; w++) {
+            let sum = 0;
+            for (let i = w * step; i < (w + 1) * step; i++) sum += x[i] * x[i];
+            power.push(sum / step);
+        }
+        const want = power.map((_, w) => {
+            const near = power.slice(Math.max(0, w - 2), w + 3);
+            const rms = Math.sqrt(near.reduce((a, b) => a + b, 0) / near.length);
+            return Math.min(1, CC_LOUDEST / (rms + 1e-9));
+        });
+        let g = Math.min(state[0], want[0]);
+        for (let w = 0; w < n; w++) {
+            const next = w + 1 < n ? Math.min(want[w], want[w + 1]) : want[w];
+            for (let i = 0; i < step; i++) x[w * step + i] *= g + (next - g) * i / step;
+            g = next;
+        }
+        state[0] = g;
+        return x;
     }
 }
 
@@ -523,6 +559,14 @@ class CoChannel {
     /** Normal audio is playing until the stations are separated. */
     get searching() {
         return this.running && !this._playing;
+    }
+
+    /** Is the selected station much weaker than the other one? */
+    get weak() {
+        const s = this.status;
+        if (!this.running || !s || s.length < 2) return false;
+        const own = this.station === 'b' ? 1 : 0;
+        return s[own].dB < s[1 - own].dB - CC_WEAK_DB;
     }
 
     describe() {

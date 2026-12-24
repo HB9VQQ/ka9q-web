@@ -90,7 +90,7 @@
 ### Two stations on one frequency (`co-channel.js`)
 The list **Station** (All / A / B) next to the mode, visible in SAM, separates two AM stations whose carriers
 are at least 2 Hz apart (e.g. 648 kHz). A is always the one with the higher carrier frequency. Normal audio goes on
-for some seconds until both are found ("…" in the list); the separated audio is about 2 s late. Tuning goes
+for some seconds until both are found ("…" in the list, "weak" if the station is more than 15 dB below the other); the separated audio is about 2 s late. Tuning goes
 back to normal SAM. The page uses the `iq` preset meanwhile and computes
 in a Web Worker. Hold the mouse over the list to see the carriers that were found.
 

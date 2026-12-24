@@ -80,7 +80,7 @@
 * Auto needs both sidebands in the visible spectrum (zoomed in to 250 Hz per bin or finer); decides about 6 s after tuning
 
 ### Two stations on one frequency (`co-channel.js`)
-**Station A / Station B** in the same list separates two AM stations whose carriers are at least 2 Hz apart
+**Station A / Station B** in the list next to the mode, visible in SAM, separates two AM stations whose carriers are at least 2 Hz apart
 (e.g. 648 kHz). A is the stronger one when the separation starts. It takes a few seconds to start, adds about
 2 s of delay and goes back to normal SAM when you tune. The page uses the `iq` preset meanwhile and computes
 in a Web Worker. Hold the mouse over the list to see the carriers that were found.

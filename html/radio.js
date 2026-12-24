@@ -243,13 +243,17 @@
         const sel = document.getElementById('sam-side');
         if (!sel || !samSide) return;
         sel.style.display = samSide.active ? '' : 'none';
-        sel.value = samSide.station || samSide.choice;
+        sel.value = samSide.choice;
+        sel.disabled = !!samSide.station;   // needs both sidebands
         sel.options[0].textContent = samSide.choice === 'auto' && samSide.active && !samSide.station
           ? 'Auto: ' + samSide.side : 'Auto';
         sel.title = 'Sidebands used in SAM. Auto: only the cleaner one if the other has interference\n' +
-          'Station A / B: separates two stations on the same frequency, A is the stronger one ' +
-          '(starts after some seconds, about 2 s delay)\n' +
-          (samSide.station ? coChannel.describe() : samSide.describe());
+          samSide.describe();
+        const st = document.getElementById('sam-station');
+        st.style.display = samSide.active && coChannel ? '' : 'none';
+        st.value = samSide.station || '';
+        st.title = 'Separates two stations on the same frequency, A is the stronger one ' +
+          '(starts after some seconds, about 2 s delay)\n' + (coChannel ? coChannel.describe() : '');
       }
 // ── HB9VQQ END: SAM sideband selection ──
 

@@ -187,17 +187,17 @@ class SamSide {
     /**
      * @param {function(number, number)} setEdges    sends the filter edges in Hz
      * @param {function()}               onChange    the display needs an update
-     * @param {function(string|null)}    setStation  separate two stations and play this
-     *                                               one ('a' | 'b'), null: back to SAM
+     * @param {function(string|null)}    startStation  separate two stations and play this
+     *                                                 one ('a' | 'b'), null: back to SAM
      */
-    constructor(setEdges, onChange, setStation) {
+    constructor(setEdges, onChange, startStation) {
         this.picker    = new SidebandPicker();
         this.choice    = localStorage.getItem('samSide') || 'auto';   // auto|both|upper|lower
         this.active    = false;
         this._full     = { low: -5000, high: 5000 };
         this._setEdges = setEdges;
         this._onChange = onChange;
-        this._setStation = setStation;
+        this._startStation = startStation;
         this.station   = null;   // only for the current frequency, not saved
         this._freq     = null;
         this._applied  = 'both';
@@ -220,7 +220,7 @@ class SamSide {
     setMode(mode) {
         if (this.station) {
             this.station = null;
-            this._setStation(null, mode);
+            this._startStation(null, mode);
         }
         this.active = mode === 'sam';
         this._full  = { low: -5000, high: 5000 };
@@ -231,16 +231,20 @@ class SamSide {
         this._onChange();
     }
 
-    setChoice(choice) {
-        if (choice === 'a' || choice === 'b') {
-            this.station  = choice;
+    /** @param {string} station  'a' | 'b', '' for normal SAM */
+    setStation(station) {
+        if (station) {
+            this.station  = station;
             this._applied = 'both';
-            this._setStation(choice, 'sam');
+            this._startStation(station, 'sam');
             this._setEdges(this._full.low, this._full.high);
-            this._onChange();
-            return;
+        } else if (this.station) {
+            this._leaveStation();
         }
-        if (this.station) this._leaveStation();
+        this._onChange();
+    }
+
+    setChoice(choice) {
         this.choice = choice;
         localStorage.setItem('samSide', choice);
         this.picker.reset();
@@ -252,7 +256,7 @@ class SamSide {
     _leaveStation() {
         this.station  = null;
         this._applied = 'both';
-        this._setStation(null, 'sam');
+        this._startStation(null, 'sam');
         this._setEdges(this._full.low, this._full.high);
     }
 

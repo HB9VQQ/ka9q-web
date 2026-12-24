@@ -11,6 +11,7 @@
 <script src="auto-notch.js"></script>
 <script src="sam-side.js"></script>
 <script src="co-channel.js"></script>
+<script src="am-noise.js"></script>
 <script src="pcm-player.js"></script>
 <script src="radio.js"></script>
 <script src="smeter.js" defer></script>
@@ -640,6 +641,7 @@ input[type=range]::-webkit-slider-thumb {
               onclick="toggleCompressor()" style="padding:3px 8px">&#128266; Compress</button>
       <!-- ── HB9VQQ END: compressor button ── -->
       <button id="autonotch-btn" class="cbtn" onclick="toggleAutoNotch()" style="padding:3px 8px">Notch</button>
+      <button id="amnoise-btn" class="cbtn" onclick="toggleAmNoise()" style="padding:3px 8px">NR</button>
       <button id="autoeq-btn" class="cbtn"
               onclick="toggleAutoEq()" style="padding:3px 8px">EQ</button>
       <input type="range" id="autoeq-tone" min="-8" max="8" step="1" value="0"
@@ -1212,6 +1214,29 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- ── HB9VQQ END: auto notch toggle ── -->
+
+<!-- ── HB9VQQ BEGIN: AM noise reduction toggle ── -->
+<script>
+function updateAmNoiseButton() {
+    var btn = document.getElementById('amnoise-btn');
+    if (!btn || !amNoise) return;
+    btn.style.background = amNoise.enabled ? '#2d5a27' : '';
+    btn.style.color = amNoise.enabled ? '#7fff6e' : '';
+    btn.title = 'Noise reduction for AM and SAM, gentle enough for music' +
+        (amNoise.enabled ? ' — ON, click to disable' : '') +
+        (AmNoise.usedIn(document.getElementById('mode').value) ? '' : '\nNo effect in this mode (SSB: use RMNoise)');
+}
+function toggleAmNoise() {
+    if (!amNoise) return;
+    amNoise.setEnabled(!amNoise.enabled);
+    updateAmNoiseButton();
+}
+window.addEventListener('load', function() {
+    updateAmNoiseButton();
+    document.getElementById('amnoise-btn').addEventListener('mouseenter', updateAmNoiseButton);
+});
+</script>
+<!-- ── HB9VQQ END: AM noise reduction toggle ── -->
 
 <!-- ── HB9VQQ BEGIN: auto EQ toggle ── -->
 <div id="autoeq-tip" style="display:none; position:fixed; z-index:600; pointer-events:none; white-space:pre-line;

@@ -216,7 +216,8 @@ class CoChannelSeparator {
         const p = peaks.find((c) => Math.abs(c.hz - a.hz) >= CC_MIN_GAP_HZ && c.dB > a.dB + CC_MIN_DB);
         if (p && this._maybe && Math.abs(this._maybe.hz - p.hz) < CC_FOLLOW_HZ) {
             this._tracks.push({ ...p, seen: this._searched });
-            this._tracks.sort((x, y) => y.dB - x.dB);
+            // By frequency, so that a station keeps its letter when fading changes the levels
+            this._tracks.sort((x, y) => y.hz - x.hz);
             this._maybe = null;
             this._noise = null;
         } else {

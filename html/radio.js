@@ -238,6 +238,7 @@
         }
       }) : null;
       var coChannel = window.CoChannel ? new CoChannel(updateSamSideControl) : null;
+      var amNoise = window.AmNoise ? new AmNoise() : null;   // am-noise.js
 
       function updateSamSideControl() {
         const box = document.getElementById('sam-controls');
@@ -249,7 +250,7 @@
           sel.options[i + 1].textContent = s.toUpperCase() +
             (samSide.station === s && coChannel && coChannel.searching ? ' \u2026' : '');
         });
-        sel.title = 'A / B: separates two stations on the same frequency, A is the stronger one ' +
+        sel.title = 'A / B: separates two stations on the same frequency, A is the one with the higher carrier ' +
           '(normal audio until both are found, then about 2 s delay)\n' +
           (samSide.station ? coChannel.describe() : samSide.describe());
       }
@@ -585,6 +586,7 @@
               }
               // push onto audio queue
               if (coChannel) audio_data = coChannel.process(audio_data, timestamp); // HB9VQQ
+              if (amNoise && audio_data) audio_data = amNoise.process(audio_data, document.getElementById('mode').value, frequencyHz); // HB9VQQ
               if (audio_data) player.feed(audio_data);
               break;
             default:

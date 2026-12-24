@@ -245,8 +245,12 @@
         box.style.display = samSide.active && coChannel ? '' : 'none';
         const sel = document.getElementById('sam-station');
         sel.value = samSide.station || '';
+        ['a', 'b'].forEach(function(s, i) {
+          sel.options[i + 1].textContent = s.toUpperCase() +
+            (samSide.station === s && coChannel && coChannel.searching ? ' \u2026' : '');
+        });
         sel.title = 'A / B: separates two stations on the same frequency, A is the stronger one ' +
-          '(starts after some seconds, about 2 s delay)\n' +
+          '(normal audio until both are found, then about 2 s delay)\n' +
           (samSide.station ? coChannel.describe() : samSide.describe());
       }
 // ── HB9VQQ END: SAM sideband selection ──

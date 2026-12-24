@@ -40,6 +40,8 @@ const CC_IN_LINE    = 0.06;    // sine of the angle between carriers pointing th
 const CC_BANDS      = [60, 90, 170, 260, 360, 480, 620, 780, 960, 1160, 1380, 1640,
                        1940, 2280, 2660, 3080, 3540, 4050, 4600];
 const CC_LEVEL      = 0.25;    // output level of the carrier, like the "sam" preset
+const CC_WAIT_S     = 6;       // wait this long for a second carrier
+const CC_BLEND      = 1800;    // samples to fade from the normal to the separated audio
 
 function ccFft(re, im, inverse) {
     const n = re.length;
@@ -404,12 +406,18 @@ class CoChannel {
         this._ready    = 0;
         this._wait     = 0;
         this._playing  = false;
+        this._count    = 0;        // samples received
+        this._mean     = 0;        // mean envelope
+        this._blend    = 0;        // 0 = normal audio, 1 = separated
         this._worker   = new Worker('co-channel.js');
         this._worker.onmessage = (e) => {
             this.status = e.data.status;
+            this._onStatus();
+            // Nothing found yet: the normal audio goes on
+            const found = this.status ? this.status.length : 0;
+            if (!found || (found < 2 && !this._playing && this._count < CC_WAIT_S * CC_RATE)) return;
             this._fifo.push(e.data.audio);
             this._ready += e.data.audio.length;
-            this._onStatus();
         };
         this._worker.postMessage({ station });
     }
@@ -455,10 +463,37 @@ class CoChannel {
             i[k] = pcm[2 * k] / 32768;
             q[k] = pcm[2 * k + 1] / 32768;
         }
+        const normal = this._envelope(i, q);
         this._worker.postMessage({ i, q }, [i.buffer, q.buffer]);
-        return this._take(n);
+        return this._output(normal, this._take(n));
     }
 
+    /** Plain AM audio, to bridge the time until the stations are separated. */
+    _envelope(i, q) {
+        const out = new Float32Array(i.length);
+        for (let k = 0; k < out.length; k++) {
+            const e = Math.hypot(i[k], q[k]);
+            this._mean += (e - this._mean) / Math.min(++this._count, CC_RATE / 4);
+            out[k] = this._mean > 0 ? e / this._mean - 1 : 0;
+        }
+        return out;
+    }
+
+    _output(normal, separated) {
+        if (!separated) this._blend = 0;
+        const out = new Int16Array(normal.length);
+        for (let k = 0; k < out.length; k++) {
+            let x = normal[k];
+            if (separated) {
+                this._blend = Math.min(1, this._blend + 1 / CC_BLEND);
+                x += this._blend * (separated[k] - x);
+            }
+            out[k] = 32767 * Math.max(-1, Math.min(1, CC_LEVEL * x));
+        }
+        return new Uint8Array(out.buffer);
+    }
+
+    /** The next n samples of the selected station, null if there are none. */
     _take(n) {
         if (!this._playing) {
             // Some reserve for the computing time of the next block
@@ -472,18 +507,21 @@ class CoChannel {
             this._wait = 0;
             return null;
         }
-        const out = new Int16Array(n);
+        const out = new Float32Array(n);
         for (let k = 0; k < n;) {
             const head = this._fifo[0], m = Math.min(n - k, head.length);
-            for (let j = 0; j < m; j++) {
-                out[k + j] = 32767 * Math.max(-1, Math.min(1, CC_LEVEL * head[j]));
-            }
+            out.set(head.subarray(0, m), k);
             k += m;
             if (m === head.length) this._fifo.shift();
             else this._fifo[0] = head.subarray(m);
         }
         this._ready -= n;
-        return new Uint8Array(out.buffer);
+        return out;
+    }
+
+    /** Normal audio is playing until the stations are separated. */
+    get searching() {
+        return this.running && !this._playing;
     }
 
     describe() {

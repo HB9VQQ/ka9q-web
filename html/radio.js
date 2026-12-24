@@ -248,7 +248,7 @@
         sel.value = samSide.station || '';
         ['a', 'b'].forEach(function(s, i) {
           sel.options[i + 1].textContent = s.toUpperCase() +
-            (samSide.station === s && coChannel && coChannel.searching ? ' \u2026' : '');
+            (samSide.station !== s || !coChannel ? '' : coChannel.searching ? ' \u2026' : coChannel.weak ? ' weak' : '');
         });
         sel.title = 'A / B: separates two stations on the same frequency, A is the one with the higher carrier ' +
           '(normal audio until both are found, then about 2 s delay)\n' +

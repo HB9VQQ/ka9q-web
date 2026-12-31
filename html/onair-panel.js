@@ -121,6 +121,6 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
     document.getElementById('freq').value = spot.frequency.toFixed(3);
     setFrequencyW(false);                          // sets LSB or USB by band
     if (spot.mode === 'CW') setMode('cwu');
-    else if (/^FT[48]$/.test(spot.mode)) setMode('usb');
+    else if (/^(FT[48]|DIGI)$/.test(spot.mode)) setMode('usb');
   }
 };

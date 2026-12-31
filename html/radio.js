@@ -171,6 +171,24 @@
         }
       }
       
+      // HB9VQQ: AM and SAM carry the same audio on both sides, so the filter is the same width on
+      // both: the edge changed last ('low' | 'high') sets the other one, too.
+      let edgeEdited = null;
+      const EDGE_MIN_HZ = 300;   // in SAM an edge closer to the carrier means "only the other sideband"
+      function coupledEdges(mode, low, high) {
+        if (!edgeEdited) return { low, high };
+        let width = edgeEdited === 'low' ? -low : high;
+        const other = edgeEdited === 'low' ? high : -low;
+        if (mode === 'sam' && samSide) {
+          if (width < EDGE_MIN_HZ || other < EDGE_MIN_HZ) return { low, high };
+          const before = edgeEdited === 'low' ? -samSide.edges.low : samSide.edges.high;
+          // stepping out of a single sideband: back to both with the full width
+          if (before < EDGE_MIN_HZ && width < 1000) width = other;
+        }
+        width = Math.max(EDGE_MIN_HZ, width);
+        return { low: -width, high: width };
+      }
+
       // Send filter edge settings (low and high) to the server via websocket
       function sendFilterEdges() {
         const lowEl = document.getElementById('filterLowInput');
@@ -187,6 +205,7 @@
         if (mode === 'am' || mode === 'sam') {
           low  = Math.max(-6000, Math.min(0, low));
           high = Math.min(6000, Math.max(0, high));
+          ({ low, high } = coupledEdges(mode, low, high)); // HB9VQQ
           // HB9VQQ: the sideband selection may narrow one side
           if (mode === 'sam' && samSide) ({ low, high } = samSide.userEdges(low, high));
           lowEl.value  = low;
@@ -1304,6 +1323,7 @@
       // Input handler: only auto-send when the last interaction was pointer (spinner/click/wheel).
       const inputHandler = function(e) {
         if (suppressEdgeAutoSend) return;
+        edgeEdited = e.target === lowEl ? 'low' : 'high'; // HB9VQQ
         if (lastEdgeInteraction === 'pointer') {
           sendFilterEdges();
           // pointer-based changes are auto-sent; ensure manual dirty flag is cleared

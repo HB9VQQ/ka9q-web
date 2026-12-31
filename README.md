@@ -131,7 +131,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 
 * Window with the decoded text, opens by itself in the modes CWU and CWL. Once closed it stays closed until "CW Decoder Window" is switched on again under Options
 * Grey text at the end is still provisional, a new line starts after every change of frequency
-* With RMNoise on, the denoised audio is decoded (the header shows "with RMNoise"), otherwise the received audio; never affected by volume and equalizer. Runs in the visitor's browser (no load on the server). Any signal in the CW filter (tone 300-700 Hz) is decoded, so with several stations in the filter narrow it or tune to one
+* Always decodes the received audio before RMNoise, equalizer and volume (on four frequencies compared side by side, RMNoise gave more errors), in the visitor's browser (no load on the server). Any signal in the CW filter (tone 300-700 Hz) is decoded, so with several stations in the filter narrow it or tune to one
 * The model and its runtime (16 MB) are loaded only when the window is shown for the first time
 * Uses the [DeepCW](https://github.com/e04/deepcw-engine) model and ONNX Runtime Web, both MIT License, see `html/cw-licenses.txt`
 

@@ -585,7 +585,7 @@
                 audio_data[i]=audio_data[i+1];
                 audio_data[i+1]=tmp;
               }
-              if (window._cwPanel) _cwPanel.feed(audio_data); // HB9VQQ: the audio after RMNoise comes from rmnoise.js
+              if (window._cwPanel) _cwPanel.feed(audio_data); // HB9VQQ: before RMNoise, which makes the decoding worse
               // push onto audio queue
               if (coChannel) audio_data = coChannel.process(audio_data, timestamp); // HB9VQQ
               if (amNoise && audio_data) audio_data = amNoise.process(audio_data, document.getElementById('mode').value, frequencyHz); // HB9VQQ

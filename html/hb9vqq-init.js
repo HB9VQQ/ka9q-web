@@ -95,7 +95,7 @@ function setSolPill(label, value, cssClass) {
   dxOverlay.onDraw = () => onAirPanel.update();
 
   // HB9VQQ: CW decoder window, shown in CWU and CWL (Options)
-  window._cwPanel = new URLSearchParams(location.search).has('cwtest') ? new CwCompare() : new CwPanel();
+  window._cwPanel = new CwPanel();
 
   // Span/centre change polling — spectrum.js fires no events; poll at 500 ms
   let lastStart = null, lastSpan = null;

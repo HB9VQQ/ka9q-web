@@ -705,8 +705,6 @@ function rmNoise_blendFrame(frameNum, pcm8k_f32) {
         }
     }
 
-    if (window._cwPanel) _cwPanel.feedRmNoise(blended, key);   // CW decoder, see cw-panel.js
-
     // Cap blendedBuf to ~1 s at inputRate to prevent unbounded growth
     const blendedMax = rate;
     if (rmNoise.blendedBuf.length + blended.length > blendedMax) {

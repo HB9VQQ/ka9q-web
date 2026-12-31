@@ -117,6 +117,8 @@ window.DXCluster = class DXCluster {
     // not replace the one from EU.
     const key = this.dxpeditions?.find(spot.dx_call)
       ? `${spot.dx_call}|${Math.floor(spot.frequency / 1000)}|${spot.mode}|${spot._continent}` : spot.dx_call;
+    // an older spot that arrives later must not replace a newer one
+    if (Date.parse(this._spots.get(key)?.time) > Date.parse(spot.time)) return;
     this._spots.set(key, spot);
   }
   purge() {
@@ -183,6 +185,7 @@ window.DXOverlay = class DXOverlay {
   draw() {
     const ctx = this._ctx, canvas = this._canvas;
     this._cluster.purge();
+    this.onDraw?.();   // HB9VQQ: the ON AIR window shows the same spots
     const dpr = canvas._dpr || window.devicePixelRatio || 1;
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -341,7 +344,8 @@ window.OnAirInfo = class OnAirInfo {
     out.push(['', 'QRZ.com: ' + spot.dx_call, 'https://www.qrz.com/db/' + encodeURIComponent(spot.dx_call)]);
     return out;
   }
-  show(spot, clientX, clientY) {
+  // flipX: right edge of the box when there is no room to the right of clientX
+  show(spot, clientX, clientY, flipX = clientX) {
     clearTimeout(this._timer);
     if (spot === this._spot && !this._el.hidden) return;   // do not run away from the mouse
     const lines = this._lines(spot);
@@ -360,7 +364,7 @@ window.OnAirInfo = class OnAirInfo {
     this._el.hidden = false;
     // beside the pointer, always inside the window
     const w = this._el.offsetWidth, h = this._el.offsetHeight;
-    const x = clientX + 8 + w > window.innerWidth ? clientX - 8 - w : clientX + 8;
+    const x = clientX + 8 + w > window.innerWidth ? flipX - 8 - w : clientX + 8;
     this._el.style.left = Math.max(4, x) + 'px';
     this._el.style.top = Math.max(4, Math.min(clientY + 8, window.innerHeight - h - 4)) + 'px';
   }

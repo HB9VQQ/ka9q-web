@@ -80,6 +80,16 @@ function setSolPill(label, value, cssClass) {
     syncOverlaySize();
   });
 
+  // HB9VQQ: info box while the mouse is over an ON AIR badge
+  const onAirInfo = new OnAirInfo(dxCluster);
+  spectrum.canvas.addEventListener('mousemove', e => {
+    const rect = spectrum.canvas.getBoundingClientRect();
+    const spot = e.buttons ? null : dxOverlay.onAirAtPoint(e.clientX - rect.left, e.clientY - rect.top);
+    if (spot) onAirInfo.show(spot, e.clientX, e.clientY); else onAirInfo.hideSoon();
+  });
+  spectrum.canvas.addEventListener('mouseleave', () => onAirInfo.hideSoon());
+  spectrum.canvas.addEventListener('pointerdown', () => onAirInfo.hide());
+
   // Span/centre change polling — spectrum.js fires no events; poll at 500 ms
   let lastStart = null, lastSpan = null;
   setInterval(() => {
@@ -237,7 +247,7 @@ spectrum.canvas.addEventListener('click', e => {
     const x      = e.clientX - rect.left;
     const y      = e.clientY - rect.top;
     const freqHz = spectrum.start_freq + x * (spectrum.spanHz / rect.width);
-    const spot   = (window._dxOverlay && window._dxOverlay.spotAtPoint(x, y)) || dxCluster.nearestSpot(freqHz, 2000);
+    const spot   = dxOverlay.onAirAtPoint(x, y) || (window._dxOverlay && window._dxOverlay.spotAtPoint(x, y)) || dxCluster.nearestSpot(freqHz, 2000);
     if (spot) {
       window._suppressSpectrumClick = true;
       const hz = spot.frequency * 1000;

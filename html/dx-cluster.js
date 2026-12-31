@@ -117,6 +117,10 @@ window.DXCluster = class DXCluster {
     // not replace the one from EU.
     const key = this.dxpeditions?.find(spot.dx_call)
       ? `${spot.dx_call}|${Math.floor(spot.frequency / 1000)}|${spot.mode}|${spot._continent}` : spot.dx_call;
+    // the bridge sends a spot again when it has learned its mode: drop the first version
+    for (const [k, s] of this._spots)
+      if (s.dx_call === spot.dx_call && s.mode !== spot.mode && s.frequency === spot.frequency &&
+          s.spotter === spot.spotter && s.time === spot.time) this._spots.delete(k);
     // an older spot that arrives later must not replace a newer one
     if (Date.parse(this._spots.get(key)?.time) > Date.parse(spot.time)) return;
     this._spots.set(key, spot);

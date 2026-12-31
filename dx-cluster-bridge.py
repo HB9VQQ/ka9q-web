@@ -180,10 +180,18 @@ async def broadcast(spot: dict, max_age_minutes: int) -> None:
     """Append spot to cache and broadcast it to all connected WS clients."""
     spot_cache.append(spot)
     prune_cache(max_age_minutes)
+    changed = [spot]
+    # This spot may tell the mode of earlier ones of the station: send those again
+    for s in spot_cache:
+        if s is not spot and s['dx_call'] == spot['dx_call']:
+            mode = infer_mode(s['frequency'], s['comment'], s['dx_call'])
+            if mode != s['mode']:
+                s['mode'] = mode
+                changed.append(s)
     if connected_clients:
-        msg = json.dumps(_public(spot))
+        msgs = [json.dumps(_public(s)) for s in changed]
         results = await asyncio.gather(
-            *[c.send(msg) for c in connected_clients],
+            *[c.send(msg) for msg in msgs for c in connected_clients],
             return_exceptions=True
         )
         errors = [r for r in results if isinstance(r, Exception)]

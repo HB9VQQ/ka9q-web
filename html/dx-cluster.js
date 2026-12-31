@@ -272,14 +272,20 @@ window.DXOverlay = class DXOverlay {
 // cluster and from da6it.de, so they are only ever set as textContent, never as HTML.
 window.OnAirInfo = class OnAirInfo {
   constructor(cluster) {
-    this._cluster = cluster;
+    this._cluster = cluster; this._spot = null; this._timer = null;
     this._el = document.createElement('div');
     this._el.id = 'onair-info'; this._el.hidden = true;
     document.body.appendChild(this._el);
+    // The box has links: it stays open while the mouse moves into it
+    this._el.addEventListener('mouseenter', () => clearTimeout(this._timer));
+    this._el.addEventListener('mouseleave', () => this.hideSoon());
   }
   static _ago(time) {
     const min = Math.max(0, Math.round((Date.now() - Date.parse(time)) / 60000));
     return min < 1 ? 'just now' : `${min} min ago`;
+  }
+  static _webUrl(text) {
+    try { const u = new URL(text); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; }
   }
   _lines(spot) {
     const d = this._cluster.dxpeditions?.find(spot.dx_call);
@@ -301,23 +307,37 @@ window.OnAirInfo = class OnAirInfo {
     out.push(['d', `${d.start} to ${d.end}` + (d.iota ? `, IOTA ${d.iota}` : '')]);
     if (d.info) out.push(['d', d.info]);
     if (d.qsl) out.push(['d', 'QSL: ' + d.qsl]);
+    const home = OnAirInfo._webUrl(d.homepage);
+    if (home) out.push(['', 'Homepage: ' + home.hostname.replace(/^www\./, ''), home.href]);
+    out.push(['', 'QRZ.com: ' + spot.dx_call, 'https://www.qrz.com/db/' + encodeURIComponent(spot.dx_call)]);
     return out;
   }
   show(spot, clientX, clientY) {
+    clearTimeout(this._timer);
+    if (spot === this._spot && !this._el.hidden) return;   // do not run away from the mouse
     const lines = this._lines(spot);
     if (!lines) return this.hide();
-    this._el.replaceChildren(...lines.map(([cls, text]) => {
+    this._spot = spot;
+    this._el.replaceChildren(...lines.map(([cls, text, href]) => {
       const div = document.createElement('div');
       if (cls) div.className = 'oa-' + cls;
-      div.textContent = text;
+      if (href) {
+        const a = document.createElement('a');
+        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = text;
+        div.appendChild(a);
+      } else div.textContent = text;
       return div;
     }));
     this._el.hidden = false;
     // beside the pointer, always inside the window
     const w = this._el.offsetWidth, h = this._el.offsetHeight;
-    const x = clientX + 14 + w > window.innerWidth ? clientX - 14 - w : clientX + 14;
+    const x = clientX + 8 + w > window.innerWidth ? clientX - 8 - w : clientX + 8;
     this._el.style.left = Math.max(4, x) + 'px';
-    this._el.style.top = Math.max(4, Math.min(clientY + 16, window.innerHeight - h - 4)) + 'px';
+    this._el.style.top = Math.max(4, Math.min(clientY + 8, window.innerHeight - h - 4)) + 'px';
   }
-  hide() { this._el.hidden = true; }
+  hideSoon() {
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.hide(), 400);
+  }
+  hide() { clearTimeout(this._timer); this._el.hidden = true; this._spot = null; }
 };

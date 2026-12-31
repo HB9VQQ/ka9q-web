@@ -85,9 +85,9 @@ function setSolPill(label, value, cssClass) {
   spectrum.canvas.addEventListener('mousemove', e => {
     const rect = spectrum.canvas.getBoundingClientRect();
     const spot = e.buttons ? null : dxOverlay.onAirAtPoint(e.clientX - rect.left, e.clientY - rect.top);
-    if (spot) onAirInfo.show(spot, e.clientX, e.clientY); else onAirInfo.hide();
+    if (spot) onAirInfo.show(spot, e.clientX, e.clientY); else onAirInfo.hideSoon();
   });
-  spectrum.canvas.addEventListener('mouseleave', () => onAirInfo.hide());
+  spectrum.canvas.addEventListener('mouseleave', () => onAirInfo.hideSoon());
   spectrum.canvas.addEventListener('pointerdown', () => onAirInfo.hide());
 
   // Span/centre change polling — spectrum.js fires no events; poll at 500 ms

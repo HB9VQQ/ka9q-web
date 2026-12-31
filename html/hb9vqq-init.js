@@ -258,7 +258,7 @@ spectrum.canvas.addEventListener('click', e => {
       document.getElementById('freq').value = (hz / 1000).toFixed(3);
       if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + (hz / 1000).toFixed(3)); // HB9VQQ: not while reconnecting
       spectrum.setFrequency(hz);
-      autoModeOnTune(hz);
+      autoModeOnTune(hz, true);   // the spot's own frequency
     }
   });
 // ── HB9VQQ END: click-to-tune: DX spot click tunes radio ──

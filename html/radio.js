@@ -1069,12 +1069,12 @@
     function noteModeSegment(hz) { _modeSegment = modeSegment(hz); }
 
     // For tuning by click, drag, wheel, arrow keys and the +/- buttons
-    function autoModeOnTune(hz) {
+    function autoModeOnTune(hz, exact = false) {
         const before = _modeSegment;
         noteModeSegment(hz);
         if (!switchModesByFrequency || !_modeSegment || _modeSegment === before) return;
         const mode = amateurMode(hz);
-        if (document.getElementById('mode').value !== mode) setMode(mode);
+        if (document.getElementById('mode').value !== mode) (exact ? setMode : setModeAndRoundUp)(mode);
     }
     // ── HB9VQQ END: mode by band plan ──
 
@@ -1111,7 +1111,8 @@
     }
 
     function setMode(selected_mode) {
-      if (noteModeForStep(selected_mode)) {
+      const toSsb = noteModeForStep(selected_mode);
+      if (toSsb) {
         document.getElementById('step').value = '100';
         increment = 100;
       }
@@ -1154,7 +1155,24 @@
       saveSettings();
   // Update filter edge inputs to sensible defaults for this mode
   setFilterEdgesForMode(selected_mode);
+  return toSsb;
   }
+
+    // HB9VQQ: for the mode list and the switch while tuning. Changing to SSB on an amateur band
+    // also moves the frequency up to the next full kHz (7120.070 -> 7121.000). Not for typed
+    // frequencies, memories, spots and share links: those are meant exactly.
+    function setModeAndRoundUp(mode) {
+      if (!setMode(mode)) return;
+      const hz = Math.round(spectrum.frequency);
+      const seg = amateurMode(hz);
+      let up = Math.ceil(hz / 1000) * 1000;
+      if (!seg || up === hz) return;
+      if (amateurMode(up) !== seg) up -= 1000;   // stay in the segment, else the mode flips back
+      document.getElementById('freq').value = (up / 1000).toFixed(3);
+      ws.send("F:" + (up / 1000).toFixed(3));
+      spectrum.setFrequency(up);
+      saveSettings();
+    }
 
     function selectMode(mode) {
         let element = document.getElementById('mode');

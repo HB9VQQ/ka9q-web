@@ -47,6 +47,7 @@
 * Resizable spectrum/waterfall with live DX overlay tracking
 * Analog S-meter floating panel (draggable, analog/digital modes)
 * Audio recording, pan control, passband drag
+* **Same filter width on both sides in AM and SAM** — changing one edge changes the other, too (one sideband only: SAM, see below)
 * **Filter edge save/restore** — low/high filter values persisted across reloads
 
 ### Audio dynamics compressor (`pcm-player.js`)
@@ -87,7 +88,7 @@ The Notch, NR and EQ buttons are greyed out in the modes where they have no effe
 * **Avoids interference from the neighbouring channel** — compares the two sidebands of an AM station and uses only the cleaner one while the other has interference
 * Uses both sidebands on a clean channel, where they are up to 3 dB better than one
 * Works by itself; hold the mouse over the **Station** list to see why a sideband was chosen
-* To force one sideband, set the filter edges by hand, e.g. -100 to 5000; equal edges go back to automatic
+* To force one sideband, set the filter edges by hand, e.g. -100 to 5000 (an edge below 300 Hz does not change the other one); equal edges go back to automatic
 * Needs both sidebands in the visible spectrum (zoomed in to 250 Hz per bin or finer); decides about 6 s after tuning
 
 ### Two stations on one frequency (`co-channel.js`)

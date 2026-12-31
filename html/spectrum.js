@@ -342,6 +342,7 @@ function Spectrum(id, options) {
                     document.getElementById("freq").value = snapped_khz.toFixed(3);
                     ws.send("F:" + snapped_khz.toFixed(3));
                     spectrum.frequency = snapped_khz * 1000;
+                    autoModeOnTune(spectrum.frequency); // HB9VQQ
                     if (spectrum.bin_copy) {
                         spectrum.drawSpectrumWaterfall(spectrum.bin_copy, false);
                     }
@@ -416,6 +417,7 @@ function Spectrum(id, options) {
                 spectrum.setFrequency(snapped_freq);
                 document.getElementById("freq").value = (snapped_freq / 1000).toFixed(3);
                 ws.send("F:" + (snapped_freq / 1000).toFixed(3));
+                autoModeOnTune(snapped_freq); // HB9VQQ: at the end of the drag only
             }
             isDragging = false;
             dragStarted = false;

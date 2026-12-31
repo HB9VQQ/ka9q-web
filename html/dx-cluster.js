@@ -1,18 +1,47 @@
-
+// HB9VQQ: continent of a spotter for the region filter. Longest prefix wins. Prefixes follow
+// the ITU call sign series and the DXCC list, "DA-DR" is a range of the last character.
+// Not listed, because the prefix alone does not decide it: 3Y, TO, most of 4U.
+const CONTINENT_PREFIXES = {
+  EU: '1A 2 3A 3Z 4N 4O 4U1I 4U1V 5P 5Q 7S 8S 9A 9H AM-AO C3 CQ-CU DA-DR E7 EA-EJ EM-EO ER-ES EU-EW ' +
+      'F G HA HB HE-HG HV I J4 JW JX LA-LN LX-LZ M OE-OW OY OZ PA-PI S5 SA-SR SV-SZ T7 TA1 TB1 TC1 ' +
+      'TF TK TH TM TP TQ TV UR-UZ YL YM1 YO-YR YT YU Z3 Z6 ZA ZB',
+  AF: '3B 3C 3DA 3V 3X 5A 5C-5I 5L-5O 5R-5V 5X-5Z 6A 6B 6O 6V 6W 6Z 7P-7R 7T-7Y 9E-9G 9I 9J 9L 9O-9U ' +
+      '9X A2 A8 AM8 AM9 AN8 AN9 AO8 AO9 C5 C8 C9 CN CQ3 CQ9 CR3 CR9 CS3 CS9 CT3 CT9 D2-D6 E3 EA8 EA9 EB8 EB9 ' +
+      'EC8 EC9 ED8 ED9 EE8 EE9 EF8 EF9 EG8 EG9 EH8 EH9 EL ET FH FR FT IG9 IH9 J2 J5 S0 S7-S9 SS-SU T5 ' +
+      'TJ TL TN TR TT TU TY TZ V5 VQ9 XT Z2 Z8 ZD7-ZD9 ZR-ZU',
+  AS: '1S 3W 4J-4L 4P-4S 4X 4Z 5B 6C 6K-6N 7J-7O 7Z 8J-8N 8Q 8T-8Z 9K 9M 9N 9V 9W A4-A7 A9 AP-AW B C4 ' +
+      'D7-D9 DS DT E2 E4 EK EP EQ EX-EZ H2 HL-HN HS HZ JA-JV JY OD P3 P5-P9 S2 S3 S6 T6 TA-TC UJ-UQ ' +
+      'VR VT-VW XU-XW XX9 XY XZ YA YI YK YM ZC4',
+  OC: '3D2 4D-4I 4W 5W 7A-7I 8A-8I 9M6 9M8 9W6 9W8 A3 AH AX C2 DU-DZ E5 E6 FK FO FW H4 KH NH WH P2 ' +
+      'T2 T3 T8 TX V6-V8 VH-VN VP6 VZ YB-YH YJ ZK-ZM',
+  SA: '3G 4M 4T 5J 5K 8R 9Y 9Z AY AZ CA-CE CP CV-CX FY HC HD HF0 HJ HK L2-L9 LO-LW OA-OC P4 PJ PP-PZ ' +
+      'VP8 XQ XR YV-YY ZP ZV-ZZ',
+  NA: '4A-4C 4U1U 6D-6J 6Y 8P AA-AG AI-AL C6 CF-CK CL CM CO CY CZ FG FJ FM FP FS H3 H6-H9 HH HI HK0 HO-HR HT ' +
+      'HU J3 J6-J8 K N OX PJ5-PJ7 T4 TD TE TG TI V2-V4 VA-VG VO VP2 VP5 VP9 VX VY W XA-XP YN YS YV0 ZF',
+  AN: 'CE9 RI1AN'
+};
+const _continentOf = new Map();
+for (const [continent, list] of Object.entries(CONTINENT_PREFIXES)) {
+  for (const item of list.split(' ')) {
+    const [from, to = from] = item.split('-');
+    for (let c = from.charCodeAt(from.length - 1); c <= to.charCodeAt(to.length - 1); c++)
+      _continentOf.set(from.slice(0, -1) + String.fromCharCode(c), continent);
+  }
+}
 window._spotterContinent = function(call) {
-  if (!call) return '?';
-  const c = call.toUpperCase();
-  if (/^(W|K|N|AA|AB|AC|AD|AE|AF|AG|AH|AI|AJ|AK|AL|WA|WB|WC|WD|WE|WF|WG|WH|WI|WJ|WK|WL|WM|WN|WO|WP|WQ|WR|WS|WT|WU|WV|WW|WX|WY|WZ|KA|KB|KC|KD|KE|KF|KG|KH|KI|KJ|KK|KL|KM|KN|KO|KP|KQ|KR|KS|KT|KU|KV|KW|KX|KY|KZ|NA|NB|NC|ND|NE|NF|NG|NH|NI|NJ|NK|NL|NM|NN|NO|NP|NQ|NR|NS|NT|NU|NV|NW|NX|NY|NZ)[0-9]/.test(c)) return 'NA';
-  if (/^(VE|VA|VY|VO)/.test(c)) return 'NA';
-  if (/^(XE|XF)/.test(c)) return 'NA';
-  if (/^(TG|YN|TI|HR|HP|HH|HI|J3|J6|J7|J8|V2|V4|ZF|CO|CM)/.test(c)) return 'NA';
-  if (/^(PY|PP|PQ|PR|PS|PT|PU|PV|PW|ZV|ZW|ZX|ZY|ZZ|LU|LW|CE|HC|HJ|HK|CP|OA|OB|OC|YV|YW|CX|ZP|8R|9Y)/.test(c)) return 'SA';
-  const m2 = c.match(/^(?:UA|RA|U[A-Z])(\d)/);
-  if (m2) { const n=parseInt(m2[1]); return (n===0||n===9)?'AS':'EU'; }
-  if (/^(G|M|2E|2I|2J|2M|2W|GD|GI|GJ|GM|GU|GW|F|TM|DL|DA|DB|DC|DD|DE|DF|DG|DH|DJ|DK|DM|DN|DO|DP|DQ|DR|I|IK|IZ|IW|IU|IS|PA|PB|PC|PD|PE|PF|PG|PH|PI|SP|SQ|SR|OK|OL|OM|OE|HB|HB0|ON|OO|OR|OZ|SM|SA|SB|SC|SD|SE|SF|SG|SH|SI|SJ|SK|SL|OH|OF|OG|ES|YL|LY|LA|LB|LC|LD|LE|LF|LG|LH|LJ|LK|TF|EI|EJ|EA|EB|EC|ED|EE|EF|EG|EH|CT|CQ|CR|CS|SV|SW|SX|YO|YP|YQ|YR|LZ|T9|E7|9A|S5|HA|HG|YU|YT|4O)/.test(c)) return 'EU';
-  if (/^(JA|JE|JF|JG|JH|JI|JJ|JK|JL|JM|JN|JO|JP|JQ|JR|JS|HL|DS|DT|BY|BA|BD|BG|BH|BJ|BL|BT|BU|BV|VU|AT|AU|AV|AW|HS|E2|UN|UP|UQ|EK|EW|ER|EX|EY|EZ|UK|4J|4K|4L|A4|A6|A7|A9|HZ|OD|YK|4X|4Z|EP|EQ|AP)/.test(c)) return 'AS';
-  if (/^(ZS|ZR|ZT|ZU|V5|A2|7P|C9|9J|5H|5X|5Z|7Q|ET|ST|SS|SU|CN|6W|TU|TJ|TR|TT|TL|TZ|XT|5V|5N|D2|D4|D6|J2|J5|S9|3C|3X|5A|ZE|9Q|9U|9X|T5|C5|EL)/.test(c)) return 'AF';
-  if (/^(VK|AX|ZL|ZM)/.test(c)) return 'OC';
+  // EA8/DL1ABC and W1AW/KH6: the shorter part says where; DL1ABC/P and RBN's DL1ABC-# do not matter
+  const parts = String(call || '').toUpperCase().replace(/-.*$/, '').split('/')
+    .filter(p => !/^(P|M|A|QRP|)$/.test(p));
+  if (!parts.length || parts.some(p => /^(MM|AM)$/.test(p))) return '?';   // at sea or in the air
+  const area = parts.slice(1).find(p => /^\d$/.test(p));                     // RA3AAA/9
+  let c = parts.filter(p => !/^\d$/.test(p)).reduce((a, b) => b.length < a.length ? b : a, parts[0]);
+  if (area) c = c.replace(/^(\d?[A-Z]+)\d/, '$1' + area);
+  // Russia: call areas 8, 9 and 0 are in Asia, except 8 and 9 with F, G or X (Perm, Komi)
+  const ru = /^(?:R[A-Z]?|U[A-I])(\d)([A-Z]?)/.exec(c);
+  if (ru && !c.startsWith('RI1AN'))
+    return /[089]/.test(ru[1]) && !(ru[1] !== '0' && /[FGX]/.test(ru[2])) ? 'AS' : 'EU';
+  for (let n = Math.min(5, c.length); n > 0; n--)
+    if (_continentOf.has(c.slice(0, n))) return _continentOf.get(c.slice(0, n));
   return '?';
 };
 // HB9VQQ: list of DXpeditions, written to dxpeditions.json by dxpeditions-to-json.py.

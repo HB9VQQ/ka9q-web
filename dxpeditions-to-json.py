@@ -41,7 +41,7 @@ def _find(pattern: str, card: str) -> str:
 
 
 def parse(page: str, today: str) -> list:
-    """Return [{call, start, end, entity, iota, info, qsl, lat, lon}] for all DXpeditions that are not over yet."""
+    """Return [{call, start, end, entity, iota, info, qsl}] for all DXpeditions that are not over yet."""
     out = []
     for card in CARD_RE.findall(page):
         start = _find(r'data-start="([^"]*)"', card)
@@ -60,13 +60,6 @@ def parse(page: str, today: str) -> list:
                    'iota': _find(r'class="ddx-tag">IOTA ([A-Z]{2}-\d{3})<', card),
                    'info': info[:500],
                    'qsl': _find(r'<strong>QSL:</strong>(.*?)</span>', card)[:100]}
-        try:
-            lat = float(_find(r'data-lat="([^"]*)"', card))
-            lon = float(_find(r'data-lon="([^"]*)"', card))
-            if abs(lat) <= 90 and abs(lon) <= 180:
-                details.update(lat=lat, lon=lon)
-        except ValueError:
-            pass    # no position: the info box shows no bearing
         for call in dict.fromkeys(calls):
             out.append({'call': call, 'start': start, 'end': end, **details})
     return out

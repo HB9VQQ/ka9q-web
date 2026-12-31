@@ -271,26 +271,11 @@ window.DXOverlay = class DXOverlay {
 // HB9VQQ: info box shown while the mouse is over an ON AIR badge. The texts come from the DX
 // cluster and from da6it.de, so they are only ever set as textContent, never as HTML.
 window.OnAirInfo = class OnAirInfo {
-  constructor(cluster, homeLocator) {
-    this._cluster = cluster; this._home = OnAirInfo.locatorToLatLon(homeLocator);
+  constructor(cluster) {
+    this._cluster = cluster;
     this._el = document.createElement('div');
     this._el.id = 'onair-info'; this._el.hidden = true;
     document.body.appendChild(this._el);
-  }
-  static locatorToLatLon(loc) {
-    const m = /^([A-R])([A-R])(\d)(\d)(?:([A-X])([A-X]))?$/.exec(String(loc || '').toUpperCase());
-    if (!m) return null;
-    const c = i => m[i].charCodeAt(0) - 65;
-    let lon = c(1) * 20 - 180 + m[3] * 2, lat = c(2) * 10 - 90 + +m[4];
-    if (m[5]) { lon += (c(5) + 0.5) / 12; lat += (c(6) + 0.5) / 24; } else { lon += 1; lat += 0.5; }
-    return { lat, lon };
-  }
-  static bearing(a, b) {
-    const rad = Math.PI / 180, p1 = a.lat * rad, p2 = b.lat * rad, dl = (b.lon - a.lon) * rad;
-    const deg = Math.atan2(Math.sin(dl) * Math.cos(p2),
-      Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / rad;
-    const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-    return { deg: Math.round(deg + 360) % 360, km: 12742 * Math.asin(Math.min(1, Math.sqrt(h))) };
   }
   static _ago(time) {
     const min = Math.max(0, Math.round((Date.now() - Date.parse(time)) / 60000));
@@ -302,10 +287,6 @@ window.OnAirInfo = class OnAirInfo {
     const out = [['h', spot.dx_call + (d.entity ? ' \u2013 ' + d.entity : '')]];
     out.push(['', `${spot.frequency} kHz ${spot.mode}, spotted by ${spot.spotter} ${OnAirInfo._ago(spot.time)}`]);
     if (spot.comment) out.push(['q', `\u201C${spot.comment}\u201D`]);
-    if (this._home && Number.isFinite(d.lat) && Number.isFinite(d.lon)) {
-      const b = OnAirInfo.bearing(this._home, d);
-      out.push(['', `Bearing ${b.deg}\u00B0, about ${Math.round(b.km / 100) * 100} km`]);
-    }
     // where else it is active: newest spot per band and mode, with the region filter
     const region = this._cluster.spotterRegion, others = new Map();
     for (const s of this._cluster._spots.values()) {

@@ -81,7 +81,7 @@ function setSolPill(label, value, cssClass) {
   });
 
   // HB9VQQ: info box while the mouse is over an ON AIR badge
-  const onAirInfo = new OnAirInfo(dxCluster, typeof STATION_CONFIG !== 'undefined' ? STATION_CONFIG.locator : '');
+  const onAirInfo = new OnAirInfo(dxCluster);
   spectrum.canvas.addEventListener('mousemove', e => {
     const rect = spectrum.canvas.getBoundingClientRect();
     const spot = e.buttons ? null : dxOverlay.onAirAtPoint(e.clientX - rect.left, e.clientY - rect.top);

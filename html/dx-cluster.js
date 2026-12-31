@@ -15,12 +15,45 @@ window._spotterContinent = function(call) {
   if (/^(VK|AX|ZL|ZM)/.test(c)) return 'OC';
   return '?';
 };
+// HB9VQQ: list of DXpeditions, written to dxpeditions.json by dxpeditions-to-json.py.
+// A spot counts as a DXpedition only while the expedition runs (UTC dates, both inclusive)
+// and only on the full callsign: a bare prefix would mark every resident station.
+window.DXpeditions = class DXpeditions {
+  constructor(url = 'dxpeditions.json') { this._url = url; this._byCall = new Map(); }
+  async load() {
+    try {
+      const resp = await fetch(this._url, { cache: 'no-cache', signal: AbortSignal.timeout(4000) });
+      if (!resp.ok) return;
+      this.set((await resp.json()).dxpeditions);
+    } catch { /* no list: all spots are drawn as normal spots */ }
+  }
+  set(list) {
+    if (!Array.isArray(list)) return;
+    this._byCall.clear();
+    for (const d of list) {
+      const key = DXpeditions.key(d.call);
+      if (!this._byCall.has(key)) this._byCall.set(key, []);
+      this._byCall.get(key).push(d);
+    }
+  }
+  // KH0/AJ6VJ and AJ6VJ/KH0 are the same station; /P, /M, /MM and /QRP do not matter
+  static key(call) {
+    return String(call || '').toUpperCase().split('/')
+      .filter(p => p && !/^(P|M|MM|QRP)$/.test(p)).sort().join('/');
+  }
+  find(call, now = Date.now()) {
+    const today = new Date(now).toISOString().slice(0, 10);
+    return (this._byCall.get(DXpeditions.key(call)) || [])
+      .find(d => d.start <= today && today <= d.end) || null;
+  }
+};
 window.DXCluster = class DXCluster {
   constructor(wsUrl, maxAgeMinutes = 30) {
     this._url = wsUrl; this.maxAge = maxAgeMinutes;
     this._spots = new Map(); this._ws = null; this.spotterRegion = 'All';
     this._backoff = 1000; this._intentionalClose = false;
     this.onUpdate = null; this.onStatus = null;
+    this.dxpeditions = null;   // DXpeditions list, optional
   }
   connect() {
     this._intentionalClose = false;
@@ -50,7 +83,10 @@ window.DXCluster = class DXCluster {
   _insertSpot(spot) {
     if (!spot || !spot.dx_call) return;
     spot._continent = window._spotterContinent(spot.spotter || '');
-    this._spots.set(spot.dx_call, spot);
+    // HB9VQQ: a DXpedition is often active on several bands and modes at once: keep one spot each
+    const key = this.dxpeditions?.find(spot.dx_call)
+      ? `${spot.dx_call}|${Math.floor(spot.frequency / 1000)}|${spot.mode}` : spot.dx_call;
+    this._spots.set(key, spot);
   }
   purge() {
     const cutoff = Date.now() - this.maxAge * 60000;
@@ -115,13 +151,13 @@ window.DXOverlay = class DXOverlay {
     ctx.globalAlpha = 1;
     if (!this.enabled || !this._spectrum.spanHz) return;
     const now = Date.now(), maxAge = this._cluster.maxAge;
-    const vis = [];
+    const vis = [], onAir = [];
     for (const spot of this._cluster._spots.values()) {
       if (this.modeFilter !== 'ALL' && spot.mode !== this.modeFilter) continue;
       if (this._cluster.spotterRegion !== 'All' && spot._continent !== this._cluster.spotterRegion) continue;
       const x = this.freqToX(spot.frequency * 1000);
       if (x < 0 || x > canvas.width) continue;
-      vis.push({ spot, x });
+      (this._cluster.dxpeditions?.find(spot.dx_call, now) ? onAir : vis).push({ spot, x });
     }
     vis.sort((a, b) => a.x - b.x);
     this._labelBoxes = [];
@@ -163,8 +199,51 @@ window.DXOverlay = class DXOverlay {
       const tw = ctx.measureText(lbl).width;
       this._labelBoxes.push({ x1: Math.round(x) - 4, y1: Math.round(labelY) - 4, x2: Math.round(x) + 2 + tw + 4, y2: Math.round(labelY) + 20, spot });
     });
+    this._drawOnAir(onAir, specH, Y0 + ROWS * ROW_H + 4, now, maxAge);
     ctx.globalAlpha = 1;
     const countEl = document.getElementById('dx-count');
-    if (countEl) countEl.textContent = vis.length;
+    if (countEl) countEl.textContent = vis.length + onAir.length;
+  }
+  // HB9VQQ: spots of running DXpeditions: red ON AIR badge, own rows below the normal
+  // labels, solid line in the mode color, drawn last so that nothing covers them
+  _drawOnAir(items, specH, y0, now, maxAge) {
+    const ctx = this._ctx, H = 16, ROWS = 3, rowEnd = new Array(ROWS).fill(-Infinity);
+    const boxes = [], badges = [];
+    items.sort((a, b) => a.x - b.x);
+    ctx.textBaseline = 'middle';
+    const cssW = this._canvas.width / (this._canvas._dpr || window.devicePixelRatio || 1);
+    for (const { spot, x } of items) {
+      const color = this._modeColor(spot.mode);
+      ctx.font = 'bold 9px Arial, sans-serif';
+      const tagW = ctx.measureText('ON AIR').width + 8;
+      ctx.font = 'bold 12px Arial, sans-serif';
+      const w = tagW + ctx.measureText(spot.dx_call).width + 10;
+      const bx = Math.max(0, Math.min(x, cssW - w));   // badge stays inside at the right edge
+      let row = rowEnd.findIndex(end => end < bx);
+      if (row < 0) row = rowEnd.indexOf(Math.min(...rowEnd));
+      rowEnd[row] = bx + w + 4;
+      const y = y0 + row * (H + 3);
+      ctx.globalAlpha = Math.max(0.6, 1 - (now - Date.parse(spot.time)) / 60000 / maxAge * 0.4);
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y + H); ctx.lineTo(x, specH); ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.moveTo(x, specH + 9); ctx.lineTo(x - 6, specH); ctx.lineTo(x + 6, specH);
+      ctx.closePath(); ctx.fill();
+      badges.push({ spot, bx, y, w, tagW, color, alpha: ctx.globalAlpha });
+    }
+    // badges after all lines, so that no line crosses a callsign
+    for (const { spot, bx, y, w, tagW, color, alpha } of badges) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#10141c'; ctx.fillRect(bx, y, w, H);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#e0202a'; ctx.fillRect(bx, y, tagW, H);
+      ctx.lineWidth = 1; ctx.strokeStyle = '#ff5a5a'; ctx.strokeRect(bx + 0.5, y + 0.5, w - 1, H - 1);
+      ctx.font = 'bold 9px Arial, sans-serif'; ctx.fillStyle = '#ffffff';
+      ctx.fillText('ON AIR', bx + 4, y + H / 2 + 0.5);
+      ctx.font = 'bold 12px Arial, sans-serif'; ctx.fillStyle = color;
+      ctx.fillText(spot.dx_call, bx + tagW + 5, y + H / 2 + 0.5);
+      boxes.push({ x1: bx - 4, y1: y - 1, x2: bx + w + 2, y2: y + H + 1, spot });
+    }
+    this._labelBoxes.unshift(...boxes);   // first match wins on a click
   }
 };

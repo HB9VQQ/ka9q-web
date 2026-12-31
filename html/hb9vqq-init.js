@@ -55,7 +55,10 @@ function setSolPill(label, value, cssClass) {
     dxOverlay.draw();
     if (typeof saveSettings === 'function') saveSettings();
   });
-  dxCluster.connect();
+  // HB9VQQ: load the DXpedition list first, so that the spots sent on connect are matched too
+  dxCluster.dxpeditions = new DXpeditions();
+  dxCluster.dxpeditions.load().then(() => dxCluster.connect());
+  setInterval(() => dxCluster.dxpeditions.load().then(() => dxOverlay.draw()), 3600000);
   // Redraw every 60 s to age-fade spots even when no new spots arrive
   setInterval(() => dxOverlay.draw(), 60000);
 

@@ -121,6 +121,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * Mode filter (ALL / CW / SSB / FT8 / FT4 / RTTY)
 * Spotter region filter (ALL / EU / NA / SA / AS / AF / OC)
 * Reconnecting WebSocket with exponential backoff
+* **ON AIR badge for DXpeditions** — spots of DXpeditions that are running now get a red ON AIR badge, a solid line and their own rows. One spot per band and mode is kept for them. The list comes from [DA6IT.de](https://da6it.de/en/dxpeditions/) via `dxpeditions-to-json.py`; without the list all spots look normal
 
 ### DX cluster bridge (`dx-cluster-bridge.py`)
 
@@ -252,6 +253,8 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/bcl-overlay.js` | `/usr/local/share/ka9q-web/html/` |
 | `dx-cluster-bridge.py` | `/usr/local/bin/` |
 | `dx-cluster-bridge.service` | `/etc/systemd/system/` |
+| `dxpeditions-to-json.py` | `/usr/local/bin/` |
+| `dxpeditions.service`, `dxpeditions.timer` | `/etc/systemd/system/` |
 | `rmnoise-proxy.py` | `/usr/local/bin/` |
 | `rmnoise-proxy.service` | `/etc/systemd/system/` |
 | `rotator-proxy.py` | `/usr/local/bin/` |
@@ -331,6 +334,18 @@ sudo cp dx-cluster-bridge.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now dx-cluster-bridge
 sudo ufw allow 9373/tcp comment "DX cluster WS bridge"
+```
+
+### Optional: DXpedition list (ON AIR badge)
+
+Needed on every host that serves the web page. The list is updated every 6 hours.
+
+```bash
+sudo install -m 755 dxpeditions-to-json.py /usr/local/bin/
+sudo install -m 644 dxpeditions.service dxpeditions.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now dxpeditions.timer
+sudo systemctl start dxpeditions.service
 ```
 
 ---

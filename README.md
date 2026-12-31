@@ -119,7 +119,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
   * CW: cyan · SSB: yellow · FT8/FT4: magenta · RTTY: orange
 * Age fade over configurable window (default 30 min)
 * Row staggering for overlapping spots
-* Click-to-tune on spot frequency
+* Click a label or its line (within 5 pixels) to tune to the spot; a click anywhere else tunes to the clicked frequency
 * Mode filter (ALL / CW / SSB / FT8 / FT4 / RTTY)
 * Spotter region filter (ALL / EU / NA / SA / AS / AF / OC)
 * Reconnecting WebSocket with exponential backoff

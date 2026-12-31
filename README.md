@@ -41,6 +41,7 @@
 * UTC clock in header
 * Band selector with Amateur / Broadcast / Utility categories
 * Mode auto-switching by frequency: on the amateur bands by band plan (IARU Region 1: CWU in the CW segments, LSB/USB for phone, USB for digital), also when tuning by click, drag, wheel or keys; a mode chosen by hand stays until the next segment. Elsewhere LSB below 10 MHz, USB above, AM for broadcast. Option "Switch Modes by Frequency"
+* Changing from another mode to LSB or USB sets the step to 100 Hz; a step chosen by hand in SSB stays. On the amateur bands the frequency also moves up to the next full kHz (not for typed frequencies, memories, spots and share links)
 * Improved Options dialog styling and positioning
 * Frequency input Enter-to-tune support
 * Resizable spectrum/waterfall with live DX overlay tracking

@@ -510,7 +510,7 @@ input[type=range]::-webkit-slider-thumb {
 
   <div class="fs">
     <span class="lbl">Mode</span>
-    <select id="mode" class="sel" onchange="setMode(this.value)" title="Demodulation mode">
+    <select id="mode" class="sel" onchange="setModeAndRoundUp(this.value)" title="Demodulation mode">
       <option value="cwu">CWU</option><option value="cwl">CWL</option>
       <option value="usb" selected>USB</option><option value="lsb">LSB</option>
       <option value="am">AM</option><option value="sam">SAM</option><option value="fm">FM</option><option value="iq">IQ</option>

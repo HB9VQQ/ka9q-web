@@ -4,7 +4,7 @@ dxpeditions-to-json.py — DXpedition list for the DX cluster overlay
 HB9VQQ ka9q-web fork
 
 Reads the DXpedition calendar of DA6IT.de and writes the callsigns with start and end
-date as dxpeditions.json into the html directory of ka9q-web. dx-cluster.js marks the
+date, and the details for the info box, as dxpeditions.json into the html directory of ka9q-web. dx-cluster.js marks the
 spots of these callsigns with ON AIR while the DXpedition runs.
 
 Only the Python standard library is needed.
@@ -41,7 +41,7 @@ def _find(pattern: str, card: str) -> str:
 
 
 def parse(page: str, today: str) -> list:
-    """Return [{call, start, end, entity}] for all DXpeditions that are not over yet."""
+    """Return [{call, start, end, entity, iota, info, qsl, lat, lon}] for all DXpeditions that are not over yet."""
     out = []
     for card in CARD_RE.findall(page):
         start = _find(r'data-start="([^"]*)"', card)
@@ -49,14 +49,26 @@ def parse(page: str, today: str) -> list:
         title = _find(r'<h2>(.*?)</h2>', card).upper()
         if not (DATE_RE.fullmatch(start) and DATE_RE.fullmatch(end)):
             continue
-        aliases = ALIAS_RE.findall(_find(r'class="ddx-info">(.*?)</p>', card))
+        info = _find(r'class="ddx-info">(.*?)</p>', card)
+        aliases = ALIAS_RE.findall(info)
         calls = [c for c in [title, *aliases]
                  if CALL_RE.fullmatch(c) and re.search(r'\d', c) and re.search(r'[A-Z]', c)]
         if end < today:
             continue
         entity = _find(r'class="ddx-dxcc">(.*?)</p>', card)
+        details = {'entity': entity,
+                   'iota': _find(r'class="ddx-tag">IOTA ([A-Z]{2}-\d{3})<', card),
+                   'info': info[:500],
+                   'qsl': _find(r'<strong>QSL:</strong>(.*?)</span>', card)[:100]}
+        try:
+            lat = float(_find(r'data-lat="([^"]*)"', card))
+            lon = float(_find(r'data-lon="([^"]*)"', card))
+            if abs(lat) <= 90 and abs(lon) <= 180:
+                details.update(lat=lat, lon=lon)
+        except ValueError:
+            pass    # no position: the info box shows no bearing
         for call in dict.fromkeys(calls):
-            out.append({'call': call, 'start': start, 'end': end, 'entity': entity})
+            out.append({'call': call, 'start': start, 'end': end, **details})
     return out
 
 

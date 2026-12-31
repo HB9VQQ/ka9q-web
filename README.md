@@ -122,6 +122,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * Spotter region filter (ALL / EU / NA / SA / AS / AF / OC)
 * Reconnecting WebSocket with exponential backoff
 * **ON AIR badge for DXpeditions** — spots of DXpeditions that are running now get a red ON AIR badge, a solid line and their own rows. One spot per band and mode is kept for them. The list comes from [DA6IT.de](https://da6it.de/en/dxpeditions/) via `dxpeditions-to-json.py`; without the list all spots look normal
+* **Info box on the ON AIR badge** — hover to see country, spotter and comment, bearing and distance (from `locator` in `station-config.js`), other active bands, dates, IOTA, operator info and QSL. Click the badge to tune
 
 ### DX cluster bridge (`dx-cluster-bridge.py`)
 

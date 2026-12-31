@@ -120,6 +120,15 @@ window.DXOverlay = class DXOverlay {
     this._cluster = cluster; this._spectrum = spectrumRef;
     this.enabled = true; this.modeFilter = 'ALL';
     this._labelBoxes = [];
+    this._onAirBoxes = [];   // separate: a mouse press on the spectrum empties _labelBoxes
+  }
+  // HB9VQQ: ON AIR badge under a point given in CSS pixels of the canvas, or null
+  onAirAtPoint(cssX, cssY) {
+    if (!this.enabled) return null;
+    const dpr = this._canvas._dpr || window.devicePixelRatio || 1;
+    const k = this._canvas.width / (this._canvas.getBoundingClientRect().width || 1) / dpr;
+    const x = cssX * k, y = cssY * k;
+    return this._onAirBoxes.find(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2)?.spot || null;
   }
   spotAtPoint(cx, cy) {
     for (const b of this._labelBoxes)
@@ -151,6 +160,7 @@ window.DXOverlay = class DXOverlay {
     ctx.setLineDash([]);
     ctx.lineWidth = 1;
     ctx.globalAlpha = 1;
+    this._onAirBoxes = [];
     if (!this.enabled || !this._spectrum.spanHz) return;
     const now = Date.now(), maxAge = this._cluster.maxAge;
     const vis = [], onAir = [];
@@ -253,6 +263,80 @@ window.DXOverlay = class DXOverlay {
       ctx.fillText(spot.dx_call, bx + tagW + 5, y + H / 2 + 0.5);
       boxes.push({ x1: bx - 4, y1: y - 1, x2: bx + w + 2, y2: y + H + 1, spot });
     }
-    this._labelBoxes.unshift(...boxes);   // first match wins on a click
+    this._onAirBoxes = boxes.reverse();   // the badge drawn last is on top
+    this._labelBoxes.unshift(...boxes);
   }
+};
+
+// HB9VQQ: info box shown while the mouse is over an ON AIR badge. The texts come from the DX
+// cluster and from da6it.de, so they are only ever set as textContent, never as HTML.
+window.OnAirInfo = class OnAirInfo {
+  constructor(cluster, homeLocator) {
+    this._cluster = cluster; this._home = OnAirInfo.locatorToLatLon(homeLocator);
+    this._el = document.createElement('div');
+    this._el.id = 'onair-info'; this._el.hidden = true;
+    document.body.appendChild(this._el);
+  }
+  static locatorToLatLon(loc) {
+    const m = /^([A-R])([A-R])(\d)(\d)(?:([A-X])([A-X]))?$/.exec(String(loc || '').toUpperCase());
+    if (!m) return null;
+    const c = i => m[i].charCodeAt(0) - 65;
+    let lon = c(1) * 20 - 180 + m[3] * 2, lat = c(2) * 10 - 90 + +m[4];
+    if (m[5]) { lon += (c(5) + 0.5) / 12; lat += (c(6) + 0.5) / 24; } else { lon += 1; lat += 0.5; }
+    return { lat, lon };
+  }
+  static bearing(a, b) {
+    const rad = Math.PI / 180, p1 = a.lat * rad, p2 = b.lat * rad, dl = (b.lon - a.lon) * rad;
+    const deg = Math.atan2(Math.sin(dl) * Math.cos(p2),
+      Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / rad;
+    const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return { deg: Math.round(deg + 360) % 360, km: 12742 * Math.asin(Math.min(1, Math.sqrt(h))) };
+  }
+  static _ago(time) {
+    const min = Math.max(0, Math.round((Date.now() - Date.parse(time)) / 60000));
+    return min < 1 ? 'just now' : `${min} min ago`;
+  }
+  _lines(spot) {
+    const d = this._cluster.dxpeditions?.find(spot.dx_call);
+    if (!d) return null;
+    const out = [['h', spot.dx_call + (d.entity ? ' \u2013 ' + d.entity : '')]];
+    out.push(['', `${spot.frequency} kHz ${spot.mode}, spotted by ${spot.spotter} ${OnAirInfo._ago(spot.time)}`]);
+    if (spot.comment) out.push(['q', `\u201C${spot.comment}\u201D`]);
+    if (this._home && Number.isFinite(d.lat) && Number.isFinite(d.lon)) {
+      const b = OnAirInfo.bearing(this._home, d);
+      out.push(['', `Bearing ${b.deg}\u00B0, about ${Math.round(b.km / 100) * 100} km`]);
+    }
+    // where else it is active: newest spot per band and mode, with the region filter
+    const region = this._cluster.spotterRegion, others = new Map();
+    for (const s of this._cluster._spots.values()) {
+      if (DXpeditions.key(s.dx_call) !== DXpeditions.key(spot.dx_call)) continue;
+      if (region !== 'All' && s._continent !== region) continue;
+      const k = Math.floor(s.frequency / 1000) + s.mode;
+      if (k === Math.floor(spot.frequency / 1000) + spot.mode) continue;
+      if (!others.has(k) || Date.parse(s.time) > Date.parse(others.get(k).time)) others.set(k, s);
+    }
+    for (const s of [...others.values()].sort((a, b) => a.frequency - b.frequency))
+      out.push(['', `Also: ${s.frequency} kHz ${s.mode}, ${OnAirInfo._ago(s.time)}`]);
+    out.push(['d', `${d.start} to ${d.end}` + (d.iota ? `, IOTA ${d.iota}` : '')]);
+    if (d.info) out.push(['d', d.info]);
+    if (d.qsl) out.push(['d', 'QSL: ' + d.qsl]);
+    return out;
+  }
+  show(spot, clientX, clientY) {
+    const lines = this._lines(spot);
+    if (!lines) return this.hide();
+    this._el.replaceChildren(...lines.map(([cls, text]) => {
+      const div = document.createElement('div');
+      if (cls) div.className = 'oa-' + cls;
+      div.textContent = text;
+      return div;
+    }));
+    this._el.hidden = false;
+    // beside the pointer, always inside the window
+    const w = this._el.offsetWidth, h = this._el.offsetHeight;
+    const x = clientX + 14 + w > window.innerWidth ? clientX - 14 - w : clientX + 14;
+    this._el.style.left = Math.max(4, x) + 'px';
+    this._el.style.top = Math.max(4, Math.min(clientY + 16, window.innerHeight - h - 4)) + 'px';
+  }
+  hide() { this._el.hidden = true; }
 };

@@ -83,9 +83,11 @@ window.DXCluster = class DXCluster {
   _insertSpot(spot) {
     if (!spot || !spot.dx_call) return;
     spot._continent = window._spotterContinent(spot.spotter || '');
-    // HB9VQQ: a DXpedition is often active on several bands and modes at once: keep one spot each
+    // HB9VQQ: a DXpedition is often active on several bands and modes at once: keep one spot each.
+    // Also one per spotter continent: with the region filter on EU, a newer spot from NA must
+    // not replace the one from EU.
     const key = this.dxpeditions?.find(spot.dx_call)
-      ? `${spot.dx_call}|${Math.floor(spot.frequency / 1000)}|${spot.mode}` : spot.dx_call;
+      ? `${spot.dx_call}|${Math.floor(spot.frequency / 1000)}|${spot.mode}|${spot._continent}` : spot.dx_call;
     this._spots.set(key, spot);
   }
   purge() {
@@ -159,6 +161,13 @@ window.DXOverlay = class DXOverlay {
       if (x < 0 || x > canvas.width) continue;
       (this._cluster.dxpeditions?.find(spot.dx_call, now) ? onAir : vis).push({ spot, x });
     }
+    // region All: only the newest of the spots kept per continent
+    const newest = new Map();
+    for (const it of onAir) {
+      const k = `${it.spot.dx_call}|${Math.floor(it.spot.frequency / 1000)}|${it.spot.mode}`;
+      const old = newest.get(k);
+      if (!old || Date.parse(it.spot.time) >= Date.parse(old.spot.time)) newest.set(k, it);
+    }
     vis.sort((a, b) => a.x - b.x);
     this._labelBoxes = [];
     const specH = Math.round((canvas.height/dpr) * (this._spectrum.spectrumPercent || 50) / 100);
@@ -199,10 +208,10 @@ window.DXOverlay = class DXOverlay {
       const tw = ctx.measureText(lbl).width;
       this._labelBoxes.push({ x1: Math.round(x) - 4, y1: Math.round(labelY) - 4, x2: Math.round(x) + 2 + tw + 4, y2: Math.round(labelY) + 20, spot });
     });
-    this._drawOnAir(onAir, specH, Y0 + ROWS * ROW_H + 4, now, maxAge);
+    this._drawOnAir([...newest.values()], specH, Y0 + ROWS * ROW_H + 4, now, maxAge);
     ctx.globalAlpha = 1;
     const countEl = document.getElementById('dx-count');
-    if (countEl) countEl.textContent = vis.length + onAir.length;
+    if (countEl) countEl.textContent = vis.length + newest.size;
   }
   // HB9VQQ: spots of running DXpeditions: red ON AIR badge, own rows below the normal
   // labels, solid line in the mode color, drawn last so that nothing covers them

@@ -139,7 +139,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 
 * Python asyncio bridge: DX Spider telnet → WebSocket JSON
 * In-memory spot cache with age pruning
-* Mode from the spot comment, else from other spots of the same station (FT8/FT4 within 3 kHz), FT8/FT4 frequencies, or the band plan (`DIGI` in the digital segments)
+* FT8/FT4 mode inference from frequency windows (only a fallback: the page works out the mode itself, `SpotMode` in `dx-cluster.js`)
 * Systemd service included
 
 ---

@@ -76,6 +76,36 @@ window.DXpeditions = class DXpeditions {
       .find(d => d.start <= today && today <= d.end) || null;
   }
 };
+// HB9VQQ: mode of a spot. Most spots do not name it, and the bridge then guesses from a coarse
+// table that calls all of 3500-3600 kHz CW, for example. So the page decides it itself.
+window.SpotMode = {
+  // Dial frequencies in kHz; the signals are up to 3 kHz above. Second line of FT8: DXpeditions.
+  FT8: [1840, 3573, 7074, 10136, 14074, 18100, 21074, 24915, 28074,
+        3567, 7056, 10131, 14090, 18095, 21091, 24911, 28091],
+  FT4: [7047.5, 10140, 14080, 18104, 21140, 24919, 28180],
+  // From this frequency in kHz up to the next one (IARU Region 1 band plan, simplified)
+  PLAN: [[1800, 'CW'], [1838, 'DIGI'], [1843, 'SSB'], [2000], [3500, 'CW'], [3570, 'DIGI'], [3600, 'SSB'], [4000],
+         [7000, 'CW'], [7040, 'DIGI'], [7060, 'SSB'], [7300], [10100, 'CW'], [10130, 'DIGI'], [10150],
+         [14000, 'CW'], [14070, 'DIGI'], [14099, 'SSB'], [14350], [18068, 'CW'], [18095, 'DIGI'], [18110, 'SSB'], [18168],
+         [21000, 'CW'], [21070, 'DIGI'], [21150, 'SSB'], [21450], [24890, 'CW'], [24911, 'DIGI'], [24930, 'SSB'], [24990],
+         [28000, 'CW'], [28070, 'DIGI'], [28190, 'CW'], [28300, 'SSB'], [29700]],
+  named(comment) {
+    const c = (comment || '').toUpperCase();
+    return ['FT8', 'FT4', 'WSPR', 'JS8', 'PSK', 'RTTY', 'DIGI', 'CW', 'SSB'].find(m => c.includes(m));
+  },
+  // same station within one FT8 passband
+  near: (a, b) => a.dx_call === b.dx_call && Math.abs(a.frequency - b.frequency) <= 3,
+  of(spot, others) {
+    const named = this.named(spot.comment);
+    if (named) return named;
+    for (const s of others) if (/^FT[48]$/.test(s.mode) && this.near(s, spot)) return s.mode;
+    const f = spot.frequency;
+    for (const m of ['FT8', 'FT4']) if (this[m].some(dial => f >= dial && f < dial + 3)) return m;
+    let mode;
+    for (const [from, m] of this.PLAN) if (f >= from) mode = m;
+    return mode || spot.mode;   // outside these bands: as the bridge says
+  },
+};
 window.DXCluster = class DXCluster {
   constructor(wsUrl, maxAgeMinutes = 30) {
     this._url = wsUrl; this.maxAge = maxAgeMinutes;
@@ -112,15 +142,23 @@ window.DXCluster = class DXCluster {
   _insertSpot(spot) {
     if (!spot || !spot.dx_call) return;
     spot._continent = window._spotterContinent(spot.spotter || '');
+    spot.mode = SpotMode.of(spot, this._spots.values());
+    // Now that the station is known to use FT8/FT4 here, correct its earlier spots
+    if (/^FT[48]$/.test(SpotMode.named(spot.comment)))
+      for (const [k, s] of [...this._spots])
+        if (s.mode !== spot.mode && !SpotMode.named(s.comment) && SpotMode.near(s, spot)) {
+          this._spots.delete(k);
+          this._store(s, spot.mode);
+        }
+    this._store(spot, spot.mode);
+  }
+  _store(spot, mode) {
+    spot.mode = mode;
     // HB9VQQ: a DXpedition is often active on several bands and modes at once: keep one spot each.
     // Also one per spotter continent: with the region filter on EU, a newer spot from NA must
     // not replace the one from EU.
     const key = this.dxpeditions?.find(spot.dx_call)
       ? `${spot.dx_call}|${Math.floor(spot.frequency / 1000)}|${spot.mode}|${spot._continent}` : spot.dx_call;
-    // the bridge sends a spot again when it has learned its mode: drop the first version
-    for (const [k, s] of this._spots)
-      if (s.dx_call === spot.dx_call && s.mode !== spot.mode && s.frequency === spot.frequency &&
-          s.spotter === spot.spotter && s.time === spot.time) this._spots.delete(k);
     // an older spot that arrives later must not replace a newer one
     if (Date.parse(this._spots.get(key)?.time) > Date.parse(spot.time)) return;
     this._spots.set(key, spot);

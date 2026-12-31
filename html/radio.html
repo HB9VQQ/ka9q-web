@@ -1273,9 +1273,9 @@ function updateAmNoiseButton() {
     if (!btn || !amNoise) return;
     btn.style.background = amNoise.enabled ? '#2d5a27' : '';
     btn.style.color = amNoise.enabled ? '#7fff6e' : '';
-    btn.title = 'Noise reduction for AM and SAM, gentle enough for music' +
+    btn.title = 'Gentle noise reduction for AM, SAM and SSB' +
         (amNoise.enabled ? ' — ON, click to disable' : '') +
-        (AmNoise.usedIn(document.getElementById('mode').value) ? '' : '\nNo effect in this mode (SSB: use RMNoise)');
+        (AmNoise.usedIn(document.getElementById('mode').value) ? '' : (AmNoise.rmNoiseActive() ? '\nNot used while RMNoise is on' : '\nNo effect in this mode'));
 }
 function toggleAmNoise() {
     if (!amNoise) return;
@@ -1348,8 +1348,9 @@ window.addEventListener('load', function() {
     var shown = null;
     function update() {
         var mode = document.getElementById('mode').value.toLowerCase();
-        if (mode === shown) return;
-        shown = mode;
+        var state = mode + AmNoise.usedIn(mode);       // NR also depends on RMNoise
+        if (state === shown) return;
+        shown = state;
         function set(id, used) {
             var el = document.getElementById(id);
             el.disabled = !used;                       // the saved on/off choice stays

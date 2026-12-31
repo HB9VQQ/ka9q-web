@@ -1,5 +1,5 @@
 /**
- * am-noise.js — gentle noise reduction for AM broadcast
+ * am-noise.js — gentle noise reduction for AM broadcast, and for SSB while RMNoise is off
  * HB9VQQ Edition
  *
  * Turns down the parts of the spectrum that hold only noise, never by more than
@@ -29,6 +29,7 @@ const AN_XI_MIN     = 0.003;
 const AN_START_HOPS = 94;      // full effect 2 s after a start or retune
 
 const AN_MODES = new Set(['am', 'sam', 'ame']);
+const AN_SSB_MODES = new Set(['usb', 'lsb']);  // only while RMNoise does not work on the audio
 
 class AmNoiseReducer {
     constructor() {
@@ -167,8 +168,14 @@ class AmNoise {
         localStorage.setItem('amNoiseEnabled', on ? '1' : '0');
     }
 
+    static rmNoiseActive() {
+        const rm = window.rmNoiseBridge;
+        return !!(rm && rm.enabled && rm.ready && !rm.bypass);
+    }
+
     static usedIn(mode) {
-        return AN_MODES.has((mode || '').toLowerCase());
+        mode = (mode || '').toLowerCase();
+        return AN_MODES.has(mode) || (AN_SSB_MODES.has(mode) && !AmNoise.rmNoiseActive());
     }
 
     /**

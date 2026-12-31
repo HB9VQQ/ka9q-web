@@ -74,11 +74,11 @@
 
 The Notch, NR and EQ buttons are greyed out in the modes where they have no effect; the on/off choice is kept.
 
-### Noise reduction for AM (`am-noise.js`)
+### Noise reduction for AM and SSB (`am-noise.js`)
 
-* **Turns down the noise between voice and music** in AM and SAM, by at most 10 dB so that music stays natural
+* **Turns down the noise between voice and music** in AM, SAM, USB and LSB, by at most 10 dB so that music stays natural
 * Learns the noise from the quietest moments of the last seconds; full effect about 2 s after tuning
-* "NR" button in the Audio panel, on by default, state remembered; no effect in other modes (RMNoise is for SSB)
+* "NR" button in the Audio panel, on by default, state remembered; in USB and LSB it works only while RMNoise is off or bypassed; no effect in other modes. Turn it off when decoding weak digital signals from the audio
 * Runs in the browser and adds 85 ms of delay
 
 ### Automatic sideband selection in SAM (`sam-side.js`)

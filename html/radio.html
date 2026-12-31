@@ -1190,6 +1190,7 @@ function shareLink() {
         if (f) {
             var fKhz = (parseInt(f) / 1000).toFixed(3);
             spectrum.setFrequency(parseInt(f));
+            noteModeSegment(parseInt(f)); // keep the mode of the link
             ws.send('F:' + fKhz);
             var fEl = document.getElementById('freq');
             if (fEl) fEl.value = fKhz;

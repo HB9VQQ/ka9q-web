@@ -643,6 +643,7 @@
           console.log("loadSettings() returned false, setting defaults");
           setDefaultSettings(); 
         }
+        noteModeSegment(spectrum.frequency); // HB9VQQ: keep the restored mode
         spectrum.radio_pointer = this;
         page_title = "";
 
@@ -726,6 +727,7 @@
         //document.getElementById("freq").value=value.toString();
         //band.value=document.getElementById('msg').value;
         spectrum.setFrequency(value);
+        autoModeOnTune(value);
         spectrum.checkFrequencyAndClearOverlays(value);
         saveSettings();
     }
@@ -743,6 +745,7 @@
         //document.getElementById("freq").value=value.toString();
         //band.value=document.getElementById('msg').value;
         spectrum.setFrequency(value);
+        autoModeOnTune(value);
         spectrum.checkFrequencyAndClearOverlays(value);
         saveSettings();
     }
@@ -937,6 +940,7 @@
         setModeBasedOnFrequencyIfAllowed(f);
         // ── HB9VQQ BEGIN: sync band selector when frequency typed manually ──
         syncBandSelector(f);
+        noteModeSegment(f);
         // ── HB9VQQ END: sync band selector ──
         // ── HB9VQQ BEGIN: re-center spectrum view on frequency change ──
         // Always update the JS center so the display aligns before the first
@@ -1003,8 +1007,8 @@
                     if (trycat === 'broadcast') {
                         setMode('am');
                     } else {
-                        // Amateur: LSB below 10 MHz, USB at/above 10 MHz
-                        setMode(freqHz < 10000000 ? 'lsb' : 'usb');
+                        // Amateur: by band plan, else LSB below 10 MHz, USB at/above 10 MHz
+                        setMode(amateurMode(freqHz) || (freqHz < 10000000 ? 'lsb' : 'usb'));
                     }
                     // Find option by label and select it
                     setTimeout(function() {
@@ -1032,11 +1036,46 @@
         }
         spectrum.setFrequency(f);
         spectrum.checkFrequencyAndClearOverlays(f);
-        setModeBasedOnFrequencyIfAllowed(freq);
+        setModeBasedOnFrequencyIfAllowed(f);
+        noteModeSegment(f);
         ws.send("F:" + (freq / 1000).toFixed(3));
         autoAutoscale(0, true);  // wait for autoscale
         saveSettings();
     }
+
+    // ── HB9VQQ BEGIN: mode by band plan on the amateur bands ──
+    // 'cwu' in the CW segments, 'usb' in the digital ones, 'lsb'/'usb' in the phone ones;
+    // null outside the amateur bands. 60 m is USB by convention and not part of SpotMode.PLAN.
+    function amateurMode(hz) {
+        const khz = hz / 1000;
+        if (khz >= 5250 && khz < 5450) return khz >= 5351.5 && khz < 5354 ? 'cwu' : 'usb';
+        let kind;
+        for (const [from, k] of SpotMode.PLAN) if (khz >= from) kind = k;
+        if (!kind) return null;
+        if (kind === 'CW') return 'cwu';
+        return kind === 'SSB' && khz < 10000 ? 'lsb' : 'usb';
+    }
+
+    // Band and mode of the last tuned frequency. The mode is only switched when this changes, so
+    // a mode chosen by hand stays while tuning within a segment.
+    let _modeSegment = '';
+    function modeSegment(hz) {
+        // Region 1: broadcasters above 3.8 and 7.2 MHz, leave the mode alone there
+        if ((hz >= 3800000 && hz < 4000000) || (hz >= 7200000 && hz < 7300000)) return '';
+        const mode = amateurMode(hz);
+        return mode ? Math.floor(hz / 1000000) + mode : '';
+    }
+    function noteModeSegment(hz) { _modeSegment = modeSegment(hz); }
+
+    // For tuning by click, drag, wheel, arrow keys and the +/- buttons
+    function autoModeOnTune(hz) {
+        const before = _modeSegment;
+        noteModeSegment(hz);
+        if (!switchModesByFrequency || !_modeSegment || _modeSegment === before) return;
+        const mode = amateurMode(hz);
+        if (document.getElementById('mode').value !== mode) setMode(mode);
+    }
+    // ── HB9VQQ END: mode by band plan ──
 
     function setModeBasedOnFrequencyIfAllowed(f) {
         // Set mode based on frequency
@@ -1050,6 +1089,8 @@
               setMode('am');
           } else if (f == 3330000 || f == 7850000) {
               setMode('usb');
+          } else if (amateurMode(f)) {
+              setMode(amateurMode(f));
           } else if (f < 10000000) {
               setMode('lsb');
           } else {

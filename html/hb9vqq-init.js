@@ -225,6 +225,7 @@ function setSolPill(label, value, cssClass) {
     window.addEventListener('mouseup', function(e) {
       if (!_filterDrag) return;
       _filterDrag = null;
+      autoModeOnTune(spectrum.frequency);
     });
 
     // Change cursor on hover over filter edges/center
@@ -257,6 +258,7 @@ spectrum.canvas.addEventListener('click', e => {
       document.getElementById('freq').value = (hz / 1000).toFixed(3);
       if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + (hz / 1000).toFixed(3)); // HB9VQQ: not while reconnecting
       spectrum.setFrequency(hz);
+      autoModeOnTune(hz);
     }
   });
 // ── HB9VQQ END: click-to-tune: DX spot click tunes radio ──
@@ -329,6 +331,7 @@ document.addEventListener("DOMContentLoaded", function() {
       document.getElementById('freq').value = newKhz;
       spectrum.frequency = newFreq;
       if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + newKhz);
+      autoModeOnTune(newFreq);
     }
   });
 });

@@ -40,7 +40,7 @@
 * Solar indices bar: SFI, A, K, Kp, SWS, DRAP — live data from dxmap.hb9vqq.ch
 * UTC clock in header
 * Band selector with Amateur / Broadcast / Utility categories
-* Mode auto-switching by frequency (LSB below 10 MHz, USB above, AM for broadcast)
+* Mode auto-switching by frequency: on the amateur bands by band plan (IARU Region 1: CWU in the CW segments, LSB/USB for phone, USB for digital), also when tuning by click, drag, wheel or keys; a mode chosen by hand stays until the next segment. Elsewhere LSB below 10 MHz, USB above, AM for broadcast. Option "Switch Modes by Frequency"
 * Improved Options dialog styling and positioning
 * Frequency input Enter-to-tune support
 * Resizable spectrum/waterfall with live DX overlay tracking

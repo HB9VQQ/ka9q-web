@@ -90,6 +90,10 @@ function setSolPill(label, value, cssClass) {
   spectrum.canvas.addEventListener('mouseleave', () => onAirInfo.hideSoon());
   spectrum.canvas.addEventListener('pointerdown', () => onAirInfo.hide());
 
+  // HB9VQQ: optional window with all DXpeditions on air (Options)
+  const onAirPanel = new OnAirPanel(dxCluster, dxOverlay, onAirInfo);
+  dxOverlay.onDraw = () => onAirPanel.update();
+
   // Span/centre change polling — spectrum.js fires no events; poll at 500 ms
   let lastStart = null, lastSpan = null;
   setInterval(() => {

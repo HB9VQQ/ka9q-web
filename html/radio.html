@@ -16,6 +16,7 @@
 <script src="radio.js"></script>
 <script src="smeter.js" defer></script>
 <script src="dx-cluster.js"></script>
+<script src="onair-panel.js"></script>
 <script src="bcl-overlay.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -135,6 +136,30 @@ body::before {
 #onair-info .oa-q { font-style:italic }
 #onair-info .oa-d { color:#9fb0c0 }
 #onair-info a { color:#4fd6ff }
+#onair-panel {
+  position:fixed; z-index:200; top:310px; right:20px; width:376px;
+  background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
+  box-shadow:0 4px 24px rgba(0,0,0,0.7); user-select:none; color:var(--txt); font:12px/1.4 var(--f-mono);
+}
+.oap-hdr {
+  display:flex; align-items:center; gap:8px; padding:4px 8px; cursor:move; touch-action:none;
+  background:var(--ink3); border-bottom:1px solid var(--rule); border-radius:6px 6px 0 0;
+  font-family:var(--f-ui); font-size:9px; font-weight:600; letter-spacing:0.14em; color:#ff8080;
+}
+.oap-count { color:var(--txt-hi) }
+.oap-hdr button { margin-left:auto; background:none; border:none; color:var(--txt-dim); font-size:13px; cursor:pointer; line-height:1 }
+.oap-body { max-height:240px; overflow-y:auto }
+.oap-body table { width:100%; table-layout:fixed; border-collapse:collapse }
+.oap-body td { padding:3px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.oap-body td:nth-child(1) { width:88px; padding-left:8px; font-weight:bold }
+.oap-body td:nth-child(3) { width:70px; text-align:right }
+.oap-body td:nth-child(4) { width:36px }
+.oap-body td:nth-child(5) { width:62px; padding-right:8px; text-align:right; color:var(--txt-dim) }
+.oap-body tr { cursor:pointer }
+.oap-body tr:hover { background:rgba(0,212,200,0.12) }
+.oap-body tr.oap-off { cursor:default; opacity:0.45 }
+.oap-empty, .oap-filter { padding:5px 8px; color:var(--txt-dim); font-size:10px }
+.oap-filter:empty { display:none }
 
 /* Internal spectrum/waterfall split handle */
 #spec-resizer {

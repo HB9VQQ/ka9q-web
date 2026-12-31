@@ -338,7 +338,7 @@ sudo ufw allow 9373/tcp comment "DX cluster WS bridge"
 
 ### Optional: DXpedition list (ON AIR badge)
 
-Needed on every host that serves the web page. The list is updated every 6 hours.
+Needed on every host that serves the web page. The list is updated every 15 minutes.
 
 ```bash
 sudo install -m 755 dxpeditions-to-json.py /usr/local/bin/

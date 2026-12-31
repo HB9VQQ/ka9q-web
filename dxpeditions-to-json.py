@@ -9,7 +9,7 @@ spots of these callsigns with ON AIR while the DXpedition runs.
 
 Only the Python standard library is needed.
 Run:      sudo python3 dxpeditions-to-json.py
-Systemd:  see dxpeditions.service and dxpeditions.timer (every 6 hours)
+Systemd:  see dxpeditions.service and dxpeditions.timer (every 15 minutes)
 
 If the page cannot be read or its layout has changed, the old file stays as it is and
 the exit code is 1.

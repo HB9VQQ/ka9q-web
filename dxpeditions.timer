@@ -1,9 +1,9 @@
 [Unit]
-Description=Update the DXpedition list every 6 hours
+Description=Update the DXpedition list every 15 minutes
 
 [Timer]
-OnCalendar=*-*-* 00/6:10:00
-RandomizedDelaySec=20min
+OnCalendar=*:0/15
+RandomizedDelaySec=2min
 Persistent=yes
 
 [Install]

@@ -125,6 +125,14 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * **Info box on the ON AIR badge** — hover to see country, spotter and comment, other active bands, dates, IOTA, operator info, QSL and links to QRZ.com and, where the [NG3K ADXO](https://www.ng3k.com/Misc/adxo.html) calendar has one, the homepage of the DXpedition. Click the badge to tune
 * **DXpeditions ON AIR window** (`onair-panel.js`) — optional list of all DXpeditions being spotted now, on all bands. Switch it on under Options; it is shown only while the band category is Amateur or the tuned frequency is in an amateur band. Click a row to tune, hover for the info box. The Age, Mode and Spotter Region settings apply
 
+### CW decoder (`cw-panel.js`, `cw-decoder-worker.js`)
+
+* Window with the decoded text, opens by itself in the modes CWU and CWL. Once closed it stays closed until "CW Decoder Window" is switched on again under Options
+* Grey text at the end is still provisional, a new line starts after every change of frequency
+* Decodes the received audio before RMNoise, equalizer and volume, in the visitor's browser (no load on the server). Any signal in the CW filter (tone 300-700 Hz) is decoded, so with several stations in the filter narrow it or tune to one
+* The model and its runtime (16 MB) are loaded only when the window is shown for the first time
+* Uses the [DeepCW](https://github.com/e04/deepcw-engine) model and ONNX Runtime Web, both MIT License, see `html/cw-licenses.txt`
+
 ### DX cluster bridge (`dx-cluster-bridge.py`)
 
 * Python asyncio bridge: DX Spider telnet → WebSocket JSON
@@ -253,6 +261,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/hb9vqq-init.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/onair-panel.js` | `/usr/local/share/ka9q-web/html/` |
+| `html/floating-window.js`, `html/cw-*` | `/usr/local/share/ka9q-web/html/` |
 | `html/bcl-overlay.js` | `/usr/local/share/ka9q-web/html/` |
 | `dx-cluster-bridge.py` | `/usr/local/bin/` |
 | `dx-cluster-bridge.service` | `/etc/systemd/system/` |

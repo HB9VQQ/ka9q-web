@@ -16,7 +16,9 @@
 <script src="radio.js"></script>
 <script src="smeter.js" defer></script>
 <script src="dx-cluster.js"></script>
+<script src="floating-window.js"></script>
 <script src="onair-panel.js"></script>
+<script src="cw-panel.js"></script>
 <script src="bcl-overlay.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -160,6 +162,17 @@ body::before {
 .oap-body tr.oap-off { cursor:default; opacity:0.45 }
 .oap-empty, .oap-filter { padding:5px 8px; color:var(--txt-dim); font-size:10px }
 .oap-filter:empty { display:none }
+#cw-panel {
+  position:fixed; z-index:200; top:310px; left:20px; width:min(520px, calc(100vw - 40px));
+  background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
+  box-shadow:0 4px 24px rgba(0,0,0,0.7); color:var(--txt); font:14px/1.5 var(--f-mono);
+}
+#cw-panel .oap-hdr { color:var(--teal); user-select:none }
+#cw-panel .cwp-status { color:var(--txt-dim); font-weight:400; letter-spacing:0 }
+#cw-panel .cwp-clear { margin-left:auto; font-size:10px }
+#cw-panel .cwp-clear + button { margin-left:0 }
+.cwp-text { height:108px; min-height:44px; overflow-y:auto; resize:vertical; padding:6px 10px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--txt-hi) }
+.cwp-pending { color:var(--txt-dim) }
 
 /* Internal spectrum/waterfall split handle */
 #spec-resizer {

@@ -72,6 +72,8 @@
 * "Notch" button in the Audio panel, off by default, state remembered; tooltip shows the tones being removed
 * Inactive in CW and IQ; turn it off when listening to digital modes in USB
 
+The Notch, NR and EQ buttons are greyed out in the modes where they have no effect; the on/off choice is kept.
+
 ### Noise reduction for AM (`am-noise.js`)
 
 * **Turns down the noise between voice and music** in AM and SAM, by at most 10 dB so that music stays natural

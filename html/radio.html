@@ -162,6 +162,8 @@ body::before {
 .oap-body tr.oap-off { cursor:default; opacity:0.45 }
 .oap-empty, .oap-filter { padding:5px 8px; color:var(--txt-dim); font-size:10px }
 .oap-filter:empty { display:none }
+.fx-idle { opacity:0.4; cursor:not-allowed }
+.cbtn.fx-idle { background:none !important; color:var(--txt-dim) !important }
 #cw-panel {
   position:fixed; z-index:200; top:310px; left:20px; width:min(520px, calc(100vw - 40px));
   background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
@@ -1248,6 +1250,7 @@ function updateAutoNotchButton() {
     var tones = n ? n.tones.map(function(f) { return f.toFixed(0) + ' Hz'; }).join(', ') : '';
     btn.title = !on ? 'Auto notch — removes steady whistles and carriers from voice (turn off for digital modes)'
         : 'Auto notch ON — click to disable\n' + (tones ? 'Removing: ' + tones : 'No steady tone at the moment');
+    if (btn.disabled) btn.title = 'Auto notch: no effect in this mode';
 }
 function toggleAutoNotch() {
     var p = window._pcmPlayer;
@@ -1338,6 +1341,32 @@ window.addEventListener('load', function() {
 });
 </script>
 <!-- ── HB9VQQ END: auto EQ toggle ── -->
+
+<!-- ── HB9VQQ BEGIN: grey out Notch, NR and EQ in the modes where they do nothing ── -->
+<script>
+window.addEventListener('load', function() {
+    var shown = null;
+    function update() {
+        var mode = document.getElementById('mode').value.toLowerCase();
+        if (mode === shown) return;
+        shown = mode;
+        function set(id, used) {
+            var el = document.getElementById(id);
+            el.disabled = !used;                       // the saved on/off choice stays
+            el.classList.toggle('fx-idle', !used);
+        }
+        set('autonotch-btn', !NOTCH_SKIP_MODES.has(mode));
+        set('amnoise-btn', AmNoise.usedIn(mode));
+        set('autoeq-btn', !EQ_SKIP_MODES.has(mode));
+        set('autoeq-tone', !EQ_SKIP_MODES.has(mode));
+        updateAutoNotchButton();
+        updateAmNoiseButton();
+    }
+    update();
+    setInterval(update, 300);                          // setMode() changes the mode without an event
+});
+</script>
+<!-- ── HB9VQQ END: grey out Notch, NR and EQ ── -->
 
 <!-- ── HB9VQQ BEGIN: station-config init ── -->
 <script>

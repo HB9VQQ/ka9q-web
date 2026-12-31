@@ -45,49 +45,72 @@ _max_age: int = 30      # overwritten from --max-age in main()
 # ---------------------------------------------------------------------------
 # Mode inference
 # ---------------------------------------------------------------------------
-FT_WINDOWS = [          # (dial_kHz, mode) — match if abs(freq - dial) <= 2 kHz
-    (7074,  'FT8'),
-    (14074, 'FT8'),
-    (21074, 'FT8'),
-    (28074, 'FT8'),
-    (7047,  'FT4'),
-    (14080, 'FT4'),
+FT_WINDOWS = [          # (dial_kHz, mode): signals are at 0-3 kHz audio above the dial frequency
+    (1840, 'FT8'), (3573, 'FT8'), (7074, 'FT8'), (10136, 'FT8'), (14074, 'FT8'),
+    (18100, 'FT8'), (21074, 'FT8'), (24915, 'FT8'), (28074, 'FT8'),
+    # usual DXpedition (Fox/Hound) frequencies
+    (3567, 'FT8'), (7056, 'FT8'), (10131, 'FT8'), (14090, 'FT8'),
+    (18095, 'FT8'), (21091, 'FT8'), (24911, 'FT8'), (28091, 'FT8'),
+    (7047.5, 'FT4'), (10140, 'FT4'), (14080, 'FT4'), (18104, 'FT4'),
+    (21140, 'FT4'), (24919, 'FT4'), (28180, 'FT4'),
 ]
 
 BAND_MODES = [          # general fallback: (lo_kHz, hi_kHz, mode) — first match wins
-    (1800,  2000,  'CW'),
-    (3500,  3600,  'CW'),
+    (1800,  1838,  'CW'),
+    (1838,  1843,  'DIGI'),
+    (1843,  2000,  'SSB'),
+    (3500,  3570,  'CW'),
+    (3570,  3600,  'DIGI'),
     (3600,  3800,  'SSB'),
-    (7000,  7060,  'CW'),
+    (7000,  7040,  'CW'),
+    (7040,  7060,  'DIGI'),
     (7060,  7300,  'SSB'),
-    (10100, 10150, 'CW'),
+    (10100, 10130, 'CW'),
+    (10130, 10150, 'DIGI'),
     (14000, 14070, 'CW'),
-    (14070, 14350, 'SSB'),
-    (18068, 18110, 'CW'),
+    (14070, 14099, 'DIGI'),
+    (14099, 14350, 'SSB'),
+    (18068, 18095, 'CW'),
+    (18095, 18110, 'DIGI'),
     (18110, 18168, 'SSB'),
-    (21000, 21150, 'CW'),
+    (21000, 21070, 'CW'),
+    (21070, 21150, 'DIGI'),
     (21150, 21450, 'SSB'),
-    (24890, 24920, 'CW'),
-    (24920, 24990, 'SSB'),
-    (28000, 28300, 'CW'),
+    (24890, 24911, 'CW'),
+    (24911, 24930, 'DIGI'),
+    (24930, 24990, 'SSB'),
+    (28000, 28070, 'CW'),
+    (28070, 28190, 'DIGI'),
+    (28190, 28300, 'CW'),
     (28300, 29700, 'SSB'),
 ]
 
 
-def infer_mode(freq_khz: float, comment: str) -> str:
-    """Infer mode from comment keywords first, then FT windows, then band plan."""
+def comment_mode(comment: str) -> str | None:
+    """Mode named in the comment, or None."""
     upper = comment.upper()
-    # 1. Comment keywords take priority
     for kw in ('FT8', 'FT4', 'WSPR', 'JS8', 'PSK', 'RTTY', 'DIGI', 'CW', 'SSB'):
         if kw in upper:
             return kw
-    # 2. Digital window check (±2 kHz)
+    return None
+
+
+def infer_mode(freq_khz: float, comment: str, dx_call: str = '') -> str:
+    """Comment first, then other spots of the station, then FT windows, then band plan."""
+    mode = comment_mode(comment)
+    if mode:
+        return mode
+    # Same station within 3 kHz (one FT8 passband) with FT8/FT4 named by its spotter
+    for s in reversed(spot_cache):
+        if s['dx_call'] == dx_call and abs(s['frequency'] - freq_khz) <= 3:
+            mode = comment_mode(s['comment'])
+            if mode in ('FT8', 'FT4'):
+                return mode
     for dial, mode in FT_WINDOWS:
-        if abs(freq_khz - dial) <= 2:
+        if dial <= freq_khz < dial + 3:
             return mode
-    # 3. General band plan
     for lo, hi, mode in BAND_MODES:
-        if lo <= freq_khz <= hi:
+        if lo <= freq_khz < hi:
             return mode
     return 'OTHER'
 
@@ -100,7 +123,7 @@ def parse_spot(m: re.Match) -> dict | None:
     try:
         spotter, freq_str, dx_call, comment, time_z = m.group(1, 2, 3, 4, 5)
         freq_khz = float(freq_str)
-        mode = infer_mode(freq_khz, comment)
+        mode = infer_mode(freq_khz, comment, dx_call.upper())
         now = datetime.now(timezone.utc)
         hh = int(time_z[:2])
         mm = int(time_z[2:4])

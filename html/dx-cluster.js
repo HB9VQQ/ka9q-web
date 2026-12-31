@@ -171,6 +171,7 @@ window.DXOverlay = class DXOverlay {
     switch (mode) {
       case 'CW':   return '#00ffff';
       case 'SSB':  return '#ffff00';
+      case 'DIGI':
       case 'FT8':
       case 'FT4':  return '#ff40ff';
       case 'RTTY': return '#ff8800';

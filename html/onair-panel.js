@@ -1,7 +1,7 @@
 // onair-panel.js — HB9VQQ fork
 // Optional window that lists all DXpeditions being spotted now, on all bands.
-// Switched on and off under Options, off by default. Shown only while the band category is
-// Amateur or the tuned frequency is in an amateur band. The data comes from dx-cluster.js, so the
+// Switched on and off under Options, off by default. Shown while the band category is Amateur,
+// never while it is Broadcast, otherwise if the tuned frequency is in an amateur band. The data comes from dx-cluster.js, so the
 // Age, Mode and Spotter Region settings of the DX strip apply here too.
 
 window.OnAirPanel = class OnAirPanel extends FloatingWindow {
@@ -52,6 +52,8 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
   // Band ranges from radio.js, the same as for the band selector
   _onAmateurBand() {
     if (!this._category || this._category.value === 'amateur') return true;
+    // The list can say Broadcast while the frequency is still, or also, in an amateur band
+    if (this._category.value === 'broadcast') return false;
     return _bandRanges.amateur.some(b => spectrum.frequency >= b.lo && spectrum.frequency <= b.hi);
   }
   _applyVisible() {

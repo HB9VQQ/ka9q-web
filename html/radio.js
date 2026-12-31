@@ -644,6 +644,7 @@
           setDefaultSettings(); 
         }
         noteModeSegment(spectrum.frequency); // HB9VQQ: keep the restored mode
+        noteModeForStep(document.getElementById('mode').value); // HB9VQQ: and the restored step
         spectrum.radio_pointer = this;
         page_title = "";
 
@@ -1100,7 +1101,20 @@
     
     }
 
+    // HB9VQQ: changing from another mode to SSB sets the step to 100 Hz. Not from LSB to USB or
+    // when SSB is set again, so a step chosen by hand in SSB stays.
+    let _stepWasSsb = false;
+    function noteModeForStep(mode) {
+      const was = _stepWasSsb;
+      _stepWasSsb = mode === 'lsb' || mode === 'usb';
+      return _stepWasSsb && !was;
+    }
+
     function setMode(selected_mode) {
+      if (noteModeForStep(selected_mode)) {
+        document.getElementById('step').value = '100';
+        increment = 100;
+      }
       //console.log("setMode() called with selected_mode=", selected_mode);
       document.getElementById('mode').value = selected_mode;
       ws.send("M:" + selected_mode);

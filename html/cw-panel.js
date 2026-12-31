@@ -4,9 +4,11 @@
 // loaded (16 MB) only when the window is shown for the first time.
 
 window.CwPanel = class CwPanel extends FloatingWindow {
-  constructor() {
+  // only: 'rmnoise' or 'receiver' decodes just this source (comparison, see the end of the file)
+  constructor(only) {
     super();
-    this._posKey = 'cw_panel_pos';
+    this._only = only;
+    this._posKey = 'cw_panel_pos' + (only ? '_' + only : '');
     this._worker = null; this._lastAudio = 0; this._lastRm = -Infinity; this._rmNumber = NaN; this._tuned = null; this._state = '';
     this._build();
     this._checkbox = document.getElementById('ckCwPanel');
@@ -20,7 +22,7 @@ window.CwPanel = class CwPanel extends FloatingWindow {
     const el = this._el = document.createElement('div');
     el.id = 'cw-panel'; el.hidden = true;
     el.innerHTML = `
-      <div class="oap-hdr"><span>CW DECODER</span><span class="cwp-status"></span>
+      <div class="oap-hdr"><span>CW DECODER${{ rmnoise: ': WITH RMNOISE', receiver: ': WITHOUT RMNOISE' }[this._only] || ''}</span><span class="cwp-status"></span>
         <button type="button" class="cwp-clear" title="Clear the text">Clear</button>
         <button type="button" title="Close (open again under Options)">\u2715</button></div>
       <div class="cwp-text"><span class="cwp-final"></span><span class="cwp-pending"></span></div>`;
@@ -102,7 +104,7 @@ window.CwPanel = class CwPanel extends FloatingWindow {
   feed(bytes) {
     // While RMNoise delivers, its output is decoded instead
     const rm = window.rmNoiseBridge;
-    if (rm && rm.enabled && !rm.bypass && performance.now() - this._lastRm < 1000) return;
+    if (!this._only && rm && rm.enabled && !rm.bypass && performance.now() - this._lastRm < 1000) return;
     this._decode('receiver', new Int16Array(bytes.slice().buffer));
   }
 
@@ -131,9 +133,20 @@ window.CwPanel = class CwPanel extends FloatingWindow {
   }
 
   _decode(source, pcm) {
+    if (this._only && source !== this._only) return;
     this._lastAudio = performance.now();
     if (this._el.hidden || !this._worker) return;
     if (source !== this._source) { this._source = source; this._restart(); }
     this._worker.postMessage(pcm);
   }
+};
+
+// Test page radio.html?cwtest: the same reception decoded with and without RMNoise, in two windows
+window.CwCompare = class CwCompare {
+  constructor() {
+    this._panels = ['rmnoise', 'receiver'].map(only => new CwPanel(only));
+    if (!localStorage.getItem('cw_panel_pos_receiver')) this._panels[1]._el.style.top = '480px';
+  }
+  feed(bytes) { this._panels.forEach(p => p.feed(bytes)); }
+  feedRmNoise(samples, number) { this._panels.forEach(p => p.feedRmNoise(samples, number)); }
 };

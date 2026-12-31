@@ -7,7 +7,7 @@ window.CwPanel = class CwPanel extends FloatingWindow {
   constructor() {
     super();
     this._posKey = 'cw_panel_pos';
-    this._worker = null; this._lastAudio = 0; this._tuned = null; this._state = '';
+    this._worker = null; this._lastAudio = 0; this._lastRm = -Infinity; this._rmNumber = NaN; this._tuned = null; this._state = '';
     this._build();
     this._checkbox = document.getElementById('ckCwPanel');
     this._checkbox?.addEventListener('change', () => this.setOn(this._checkbox.checked));
@@ -55,7 +55,8 @@ window.CwPanel = class CwPanel extends FloatingWindow {
     const tuned = mode + spectrum.frequency;
     if (tuned !== this._tuned) { this._tuned = tuned; this._restart(); }
     this._el.querySelector('.cwp-status').textContent =
-      this._state || (performance.now() - this._lastAudio > 2000 ? 'no audio' : '');
+      this._state || (performance.now() - this._lastAudio > 2000 ? 'no audio'
+        : this._source === 'rmnoise' ? 'with RMNoise' : '');
   }
 
   _start() {
@@ -99,8 +100,40 @@ window.CwPanel = class CwPanel extends FloatingWindow {
 
   // 16 bit mono audio of the receiver at 12 kHz, as bytes; called by radio.js
   feed(bytes) {
+    // While RMNoise delivers, its output is decoded instead
+    const rm = window.rmNoiseBridge;
+    if (rm && rm.enabled && !rm.bypass && performance.now() - this._lastRm < 1000) return;
+    this._decode('receiver', new Int16Array(bytes.slice().buffer));
+  }
+
+  // Audio after RMNoise as the visitor hears it (with the mix setting), 12 kHz; called by rmnoise.js
+  feedRmNoise(samples, number) {
+    const rm = window.rmNoiseBridge;
+    if (!rm.enabled || rm.bypass || rm.inputRate !== 12000) return;
+    const lost = number - this._rmNumber - 1;
+    if (lost < 0 && lost > -50) return;            // too late, already replaced
+    this._rmNumber = number;
+    this._lastRm = performance.now();
+    const toPcm = frame => Int16Array.from(frame, v => Math.max(-32767, Math.min(32767, v * 32767)));
+    // A lost frame (48 ms) is as long as a dot: take the received audio for it
+    if (lost <= 10) for (let i = lost; i > 0; i--) this._decode('rmnoise', toPcm(this._received(rm, number - i) || samples));
+    this._decode('rmnoise', toPcm(samples));
+  }
+
+  // Received audio at the time of a frame of RMNoise, whose output is 465 samples late (see rmNoise_blendFrame)
+  _received(rm, number) {
+    const before = rm.origFrameMap.get(number - 1), frame = rm.origFrameMap.get(number);
+    if (!before || !frame) return null;
+    const out = new Float32Array(frame.length), late = 465;
+    out.set(before.subarray(before.length - late));
+    out.set(frame.subarray(0, frame.length - late), late);
+    return out;
+  }
+
+  _decode(source, pcm) {
     this._lastAudio = performance.now();
     if (this._el.hidden || !this._worker) return;
-    this._worker.postMessage(new Int16Array(bytes.slice().buffer));
+    if (source !== this._source) { this._source = source; this._restart(); }
+    this._worker.postMessage(pcm);
   }
 };

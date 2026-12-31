@@ -94,6 +94,9 @@ function setSolPill(label, value, cssClass) {
   const onAirPanel = new OnAirPanel(dxCluster, dxOverlay, onAirInfo);
   dxOverlay.onDraw = () => onAirPanel.update();
 
+  // HB9VQQ: CW decoder window, shown in CWU and CWL (Options)
+  window._cwPanel = new CwPanel();
+
   // Span/centre change polling — spectrum.js fires no events; poll at 500 ms
   let lastStart = null, lastSpan = null;
   setInterval(() => {
@@ -161,7 +164,6 @@ function setSolPill(label, value, cssClass) {
   // ── HB9VQQ BEGIN: pointerdown: cancel restore + track drag start ──
   spectrum.canvas.addEventListener('pointerdown', e => {
     _tuneDownX = e.clientX; _tuneDownY = e.clientY; _tuneDragged = false;
-    if (window._dxOverlay) window._dxOverlay._labelBoxes = [];
     window._restoreCenterPackets = 0;
   });
   // ── HB9VQQ END: pointerdown: cancel restore + track drag start ──
@@ -197,7 +199,6 @@ function setSolPill(label, value, cssClass) {
       _filterStartLow = low;
       _filterStartHigh = high;
       _filterStartFreq = spectrum.frequency;
-      window._suppressSpectrumClick = true;
       e.stopImmediatePropagation();
     }, true); // capture phase — fires before spectrum.js
 
@@ -250,10 +251,8 @@ spectrum.canvas.addEventListener('click', e => {
     const rect   = spectrum.canvas.getBoundingClientRect();
     const x      = e.clientX - rect.left;
     const y      = e.clientY - rect.top;
-    const freqHz = spectrum.start_freq + x * (spectrum.spanHz / rect.width);
-    const spot   = dxOverlay.onAirAtPoint(x, y) || (window._dxOverlay && window._dxOverlay.spotAtPoint(x, y)) || dxCluster.nearestSpot(freqHz, 2000);
-    if (spot) {
-      window._suppressSpectrumClick = true;
+    const spot   = dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y);
+    if (spot) {   // spectrum.js has already tuned to the clicked frequency
       const hz = spot.frequency * 1000;
       document.getElementById('freq').value = (hz / 1000).toFixed(3);
       if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + (hz / 1000).toFixed(3)); // HB9VQQ: not while reconnecting

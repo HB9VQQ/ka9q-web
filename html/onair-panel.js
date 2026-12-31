@@ -4,8 +4,10 @@
 // Amateur or the tuned frequency is in an amateur band. The data comes from dx-cluster.js, so the
 // Age, Mode and Spotter Region settings of the DX strip apply here too.
 
-window.OnAirPanel = class OnAirPanel {
+window.OnAirPanel = class OnAirPanel extends FloatingWindow {
   constructor(cluster, overlay, info) {
+    super();
+    this._posKey = 'onair_panel_pos';
     this._cluster = cluster; this._overlay = overlay; this._info = info;
     this._rows = []; this._shown = ''; this._on = false;
     this._build();
@@ -15,7 +17,6 @@ window.OnAirPanel = class OnAirPanel {
     this._category?.addEventListener('change', () => this.update());
     // Tuning inside the visible span does not redraw the overlay; also keeps the ages current
     setInterval(() => { if (this._on) this.update(); }, 1000);
-    window.addEventListener('resize', () => this._keepInside());
     this.setOn(localStorage.getItem('onair_panel') === '1');
   }
 
@@ -41,35 +42,6 @@ window.OnAirPanel = class OnAirPanel {
     this._makeDraggable(el.querySelector('.oap-hdr'));
   }
 
-  _makeDraggable(hdr) {
-    let dx = 0, dy = 0;
-    hdr.addEventListener('pointerdown', e => {
-      if (e.target.closest('button')) return;
-      const r = this._el.getBoundingClientRect();
-      dx = e.clientX - r.left; dy = e.clientY - r.top;
-      hdr.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    });
-    hdr.addEventListener('pointermove', e => {
-      if (hdr.hasPointerCapture(e.pointerId)) this._moveTo(e.clientX - dx, e.clientY - dy);
-    });
-    hdr.addEventListener('lostpointercapture', () => {
-      this._keepInside();
-      const r = this._el.getBoundingClientRect();
-      localStorage.setItem('onair_panel_pos', JSON.stringify([Math.round(r.left), Math.round(r.top)]));
-    });
-  }
-  _moveTo(x, y) {
-    Object.assign(this._el.style, { left: x + 'px', top: y + 'px', right: 'auto' });
-  }
-  _keepInside() {
-    if (this._el.hidden) return;
-    const r = this._el.getBoundingClientRect();
-    const x = Math.max(0, Math.min(r.left, window.innerWidth - r.width));
-    const y = Math.max(0, Math.min(r.top, window.innerHeight - 40));
-    if (x !== r.left || y !== r.top) this._moveTo(x, y);
-  }
-
   setOn(on) {
     this._on = on;
     if (this._checkbox) this._checkbox.checked = on;
@@ -87,11 +59,7 @@ window.OnAirPanel = class OnAirPanel {
     if (show === !this._el.hidden) return;
     this._el.hidden = !show;
     if (!show) return this._info.hide();
-    try {
-      const [x, y] = JSON.parse(localStorage.getItem('onair_panel_pos'));
-      if (Number.isFinite(x) && Number.isFinite(y)) this._moveTo(x, y);
-    } catch { /* not moved yet: position from the style sheet */ }
-    this._keepInside();
+    this._restorePosition();
   }
 
   // Newest spot per DXpedition, band and mode, with the filters of the DX strip

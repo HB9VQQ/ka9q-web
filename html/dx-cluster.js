@@ -136,35 +136,36 @@ window.DXCluster = class DXCluster {
     }
     return out;
   }
-  nearestSpot(freqHz, thresholdHz) {
-    let best = null, bestDist = Infinity;
-    for (const spot of this._spots.values()) {
-      const dist = Math.abs(spot.frequency * 1000 - freqHz);
-      if (dist < thresholdHz && dist < bestDist) { bestDist = dist; best = spot; }
-    }
-    return best;
-  }
 };
 window.DXOverlay = class DXOverlay {
   constructor(canvas, cluster, spectrumRef) {
     this._canvas = canvas; this._ctx = canvas.getContext('2d');
     this._cluster = cluster; this._spectrum = spectrumRef;
     this.enabled = true; this.modeFilter = 'ALL';
-    this._labelBoxes = [];
-    this._onAirBoxes = [];   // separate: a mouse press on the spectrum empties _labelBoxes
+    this._labelBoxes = []; this._onAirBoxes = [];
+    this._lines = [];        // { x, spot } of every line drawn
+  }
+  _toDrawn(cssX, cssY) {
+    const dpr = this._canvas._dpr || window.devicePixelRatio || 1;
+    const k = this._canvas.width / (this._canvas.getBoundingClientRect().width || 1) / dpr;
+    return [cssX * k, cssY * k];
   }
   // HB9VQQ: ON AIR badge under a point given in CSS pixels of the canvas, or null
   onAirAtPoint(cssX, cssY) {
     if (!this.enabled) return null;
-    const dpr = this._canvas._dpr || window.devicePixelRatio || 1;
-    const k = this._canvas.width / (this._canvas.getBoundingClientRect().width || 1) / dpr;
-    const x = cssX * k, y = cssY * k;
+    const [x, y] = this._toDrawn(cssX, cssY);
     return this._onAirBoxes.find(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2)?.spot || null;
   }
-  spotAtPoint(cx, cy) {
-    for (const b of this._labelBoxes)
-      if (cx >= b.x1 && cx <= b.x2 && cy >= b.y1 && cy <= b.y2) return b.spot;
-    return null;
+  // HB9VQQ: spot whose label is under the point or whose line is at most 5 pixels away, or null.
+  // In pixels, not Hz: when zoomed in, a signal 2 kHz beside a spot is far away from it.
+  spotAtPoint(cssX, cssY) {
+    const [x, y] = this._toDrawn(cssX, cssY);
+    const label = this._labelBoxes.find(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2);
+    if (label) return label.spot;
+    let best = null;
+    for (const line of this._lines)
+      if (Math.abs(line.x - x) <= 5 && !(best && Math.abs(best.x - x) <= Math.abs(line.x - x))) best = line;
+    return best && best.spot;
   }
   _modeColor(mode) {
     switch (mode) {
@@ -192,7 +193,7 @@ window.DXOverlay = class DXOverlay {
     ctx.setLineDash([]);
     ctx.lineWidth = 1;
     ctx.globalAlpha = 1;
-    this._onAirBoxes = [];
+    this._onAirBoxes = []; this._labelBoxes = []; this._lines = [];
     if (!this.enabled || !this._spectrum.spanHz) return;
     const now = Date.now(), maxAge = this._cluster.maxAge;
     const vis = [], onAir = [];
@@ -211,7 +212,7 @@ window.DXOverlay = class DXOverlay {
       if (!old || Date.parse(it.spot.time) >= Date.parse(old.spot.time)) newest.set(k, it);
     }
     vis.sort((a, b) => a.x - b.x);
-    this._labelBoxes = [];
+    this._lines = [...vis, ...newest.values()];
     const specH = Math.round((canvas.height/dpr) * (this._spectrum.spectrumPercent || 50) / 100);
     const ROW_H = 14, Y0 = 42, ROWS = 3;
     const usedRows = [];

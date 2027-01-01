@@ -7,6 +7,7 @@
 <script src="station-config.js"></script>
 <script src="colormap.js"></script>
 <script src="spectrum.js"></script>
+<script src="digital-tune.js"></script>
 <script src="auto-eq.js"></script>
 <script src="auto-notch.js"></script>
 <script src="sam-side.js"></script>
@@ -1263,7 +1264,7 @@ function updateAutoNotchButton() {
     var tones = n ? n.tones.map(function(f) { return f.toFixed(0) + ' Hz'; }).join(', ') : '';
     btn.title = !on ? 'Auto notch — removes steady whistles and carriers from voice (turn off for digital modes)'
         : 'Auto notch ON — click to disable\n' + (tones ? 'Removing: ' + tones : 'No steady tone at the moment');
-    if (btn.disabled) btn.title = 'Auto notch: no effect in this mode';
+    if (btn.disabled) btn.title = 'Auto notch: ' + (DigitalTune.active ? 'not used on this digital frequency' : 'no effect in this mode');
 }
 function toggleAutoNotch() {
     var p = window._pcmPlayer;
@@ -1288,7 +1289,8 @@ function updateAmNoiseButton() {
     btn.style.color = amNoise.enabled ? '#7fff6e' : '';
     btn.title = 'Gentle noise reduction for AM, SAM and SSB' +
         (amNoise.enabled ? ' — ON, click to disable' : '') +
-        (AmNoise.usedIn(document.getElementById('mode').value) ? '' : (AmNoise.rmNoiseActive() ? '\nNot used while RMNoise is on' : '\nNo effect in this mode'));
+        (DigitalTune.active ? '\nNot used on this digital frequency'
+         : AmNoise.usedIn(document.getElementById('mode').value) ? '' : (AmNoise.rmNoiseActive() ? '\nNot used while RMNoise is on' : '\nNo effect in this mode'));
 }
 function toggleAmNoise() {
     if (!amNoise) return;
@@ -1358,10 +1360,15 @@ window.addEventListener('load', function() {
 <!-- ── HB9VQQ BEGIN: grey out Notch, NR and EQ in the modes where they do nothing ── -->
 <script>
 window.addEventListener('load', function() {
-    var shown = null;
+    var shown = null, wasDigital = false;
     function update() {
         var mode = document.getElementById('mode').value.toLowerCase();
-        var state = mode + AmNoise.usedIn(mode);       // NR also depends on RMNoise
+        DigitalTune.check();
+        var digital = DigitalTune.active;
+        // RMNoise: also when it was switched on while on a digital frequency
+        if (digital !== wasDigital || (digital && AmNoise.rmNoiseActive())) rmNoise_updateModeSupport(mode);
+        wasDigital = digital;
+        var state = mode + digital + AmNoise.usedIn(mode);       // NR also depends on RMNoise
         if (state === shown) return;
         shown = state;
         function set(id, used) {
@@ -1369,10 +1376,10 @@ window.addEventListener('load', function() {
             el.disabled = !used;                       // the saved on/off choice stays
             el.classList.toggle('fx-idle', !used);
         }
-        set('autonotch-btn', !NOTCH_SKIP_MODES.has(mode));
+        set('autonotch-btn', !digital && !NOTCH_SKIP_MODES.has(mode));
         set('amnoise-btn', AmNoise.usedIn(mode));
-        set('autoeq-btn', !EQ_SKIP_MODES.has(mode));
-        set('autoeq-tone', !EQ_SKIP_MODES.has(mode));
+        set('autoeq-btn', !digital && !EQ_SKIP_MODES.has(mode));
+        set('autoeq-tone', !digital && !EQ_SKIP_MODES.has(mode));
         updateAutoNotchButton();
         updateAmNoiseButton();
     }

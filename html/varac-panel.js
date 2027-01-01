@@ -88,6 +88,7 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     document.getElementById('freq').value = s.khz.toFixed(3);
     setFrequencyW(false);
+    DigitalTune.set(s.khz * 1000);
     setMode('usb');
   }
 };

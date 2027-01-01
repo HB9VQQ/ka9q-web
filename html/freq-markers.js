@@ -12,23 +12,24 @@
 
 // Order = priority when there is no room for all labels. offset and width in kHz: where the
 // signals are, seen from the dial frequency (mirrored in LSB); width 0 = a single frequency.
+// digital: a click also switches NR, EQ, Notch and RMNoise off (digital-tune.js)
 const FREQ_MARKERS = [
-  { label: 'FT8',  name: 'FT8', mode: 'usb', offset: 0, width: 3, color: '#ff40ff',
+  { label: 'FT8',  name: 'FT8', digital: true, mode: 'usb', offset: 0, width: 3, color: '#ff40ff',
     khz: [1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074] },
-  { label: 'SSTV', name: 'SSTV, pictures', mode: 'ssb', offset: 0, width: 3, color: '#ffa040',
+  { label: 'SSTV', name: 'SSTV, pictures', digital: true, mode: 'ssb', offset: 0, width: 3, color: '#ffa040',
     khz: [3735, 7165, 14230, 21340, 28680] },
-  { label: 'FT4',  name: 'FT4', mode: 'usb', offset: 0, width: 3, color: '#ff80c0',
+  { label: 'FT4',  name: 'FT4', digital: true, mode: 'usb', offset: 0, width: 3, color: '#ff80c0',
     khz: [3575, 7047.5, 10140, 14080, 18104, 21140, 24919, 28180] },
-  { label: 'WSPR', name: 'WSPR beacons', mode: 'usb', offset: 1.4, width: 0.2, color: '#60ff90',
+  { label: 'WSPR', name: 'WSPR beacons', digital: true, mode: 'usb', offset: 1.4, width: 0.2, color: '#60ff90',
     khz: [1836.6, 3568.6, 5364.7, 7038.6, 10138.7, 14095.6, 18104.6, 21094.6, 24924.6, 28124.6] },
-  { label: 'JS8',  name: 'JS8Call', mode: 'usb', offset: 0, width: 3, color: '#b090ff',
+  { label: 'JS8',  name: 'JS8Call', digital: true, mode: 'usb', offset: 0, width: 3, color: '#b090ff',
     khz: [1842, 3578, 7078, 10130, 14078, 18104, 21078, 24922, 28078] },
-  { label: 'PSK31', name: 'PSK31', mode: 'usb', offset: 0, width: 3, color: '#70c8ff',
+  { label: 'PSK31', name: 'PSK31', digital: true, mode: 'usb', offset: 0, width: 3, color: '#70c8ff',
     khz: [1838, 3580, 7040, 14070, 21070, 24920, 28120] },
-  { label: 'VarAC', name: 'VarAC chat (VARA), calling frequency', mode: 'usb', offset: 0, width: 3, color: '#ffd060',
+  { label: 'VarAC', name: 'VarAC chat (VARA), calling frequency', digital: true, mode: 'usb', offset: 0, width: 3, color: '#ffd060',
     khz: [3595, 7105, 10133, 14105, 18106, 21105, 24927, 28105] },
   // 8/250, 250 Hz wide around 1500 Hz audio
-  { label: 'OLIVIA', name: 'Olivia 8/250, calling frequency', mode: 'usb', offset: 1.375, width: 0.25, color: '#a0e070',
+  { label: 'OLIVIA', name: 'Olivia 8/250, calling frequency', digital: true, mode: 'usb', offset: 1.375, width: 0.25, color: '#a0e070',
     khz: [1837.5, 3581.5, 7038.5, 7071.5, 10141.5, 14071.5, 18097.5, 21071.5, 24921.5, 28121.5] },
   { label: 'NCDXF', name: 'NCDXF/IARU beacons', mode: 'cwu', width: 0, color: '#60ff90',
     khz: [14100, 18110, 21150, 24930, 28200] },

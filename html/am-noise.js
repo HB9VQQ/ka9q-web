@@ -174,6 +174,7 @@ class AmNoise {
     }
 
     static usedIn(mode) {
+        if (DigitalTune.active) return false;
         mode = (mode || '').toLowerCase();
         return AN_MODES.has(mode) || (AN_SSB_MODES.has(mode) && !AmNoise.rmNoiseActive());
     }

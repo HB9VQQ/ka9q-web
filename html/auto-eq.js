@@ -114,6 +114,7 @@ class AutoEQ {
         const modeEl = document.getElementById('mode');
         const mode   = ((modeEl && modeEl.value) || '').toLowerCase();
         if (EQ_SKIP_MODES.has(mode)) return 'not used in this mode';
+        if (DigitalTune.active) return 'not used on this digital frequency';
         if (this.ctx.state !== 'running') return 'waiting for audio';
         if (this._ticks < EQ_MIN_TICKS) return 'measuring…';
         const dB = (v) => { const r = Math.round(v) || 0; return (r > 0 ? '+' : '') + r + ' dB'; };
@@ -165,7 +166,7 @@ class AutoEQ {
 
         const modeEl = document.getElementById('mode');
         const mode   = ((modeEl && modeEl.value) || '').toLowerCase();
-        if (EQ_SKIP_MODES.has(mode)) {
+        if (EQ_SKIP_MODES.has(mode) || DigitalTune.active) {
             if (this._avg) this.reset();
             return;
         }

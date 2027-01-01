@@ -1,7 +1,8 @@
 // freq-markers.js — HB9VQQ fork
-// Marks well-known amateur frequencies (FT8, SSTV, WSPR, ...) at the top of the spectrum.
+// Marks well-known amateur frequencies (FT8, SSTV, WSPR, ...) in the noise at the bottom of the
+// spectrum, just above the waterfall.
 // Switched on and off under Options, on by default. Not shown while the band category is
-// Broadcast: the station names are in the same place then. A click on a label tunes to the
+// Broadcast. A click on a label tunes to the
 // dial frequency and sets the mode.
 //
 // Sources: IARU Region 1 HF band plan 2020 (image, QRP, digital voice, emergency, beacons),
@@ -95,8 +96,10 @@ window.FreqMarkers = class FreqMarkers {
   }
 
   _draw(ctx, startKhz, pxPerKhz, w, h, dpr) {
-    const TOP = 16, ROW = 12, ROWS = 2;      // between the frequency scale and the DX spots
-    const specH = Math.round(h * (this._spectrum.spectrumPercent || 50) / 100);
+    const ROW = 12, ROWS = 3, FOOT = 10;     // in the noise; FOOT = gap to the waterfall
+    const specH = Math.round(h * (this._spectrum.spectrumPercent ?? 50) / 100);
+    const top = specH - FOOT - ROWS * ROW;
+    if (top < 20) return;                    // spectrum too low or switched off
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.font = 'bold 9px Arial, sans-serif'; ctx.textBaseline = 'middle';
     for (const marker of this._list) {
@@ -107,13 +110,13 @@ window.FreqMarkers = class FreqMarkers {
       const row = [...Array(ROWS).keys()].find(r => !this._boxes.some(b =>
         b.row === r && x < b.x + b.w + 2 && x + bw + 2 > b.x));
       if (row === undefined) continue;       // no room: leave it out, more appear when zooming in
-      const y = TOP + row * ROW;
+      const y = top + (ROWS - 1 - row) * ROW;   // from the bottom up
       this._boxes.push({ x, y, w: bw, h: ROW - 1, row, marker, x1, x2 });
     }
-    for (const { y, h: bh, marker, x1, x2 } of this._boxes) {
+    for (const { marker, x1, x2 } of this._boxes) {
       ctx.fillStyle = marker.color;
-      ctx.globalAlpha = x2 - x1 > 3 ? 0.10 : 0.35;
-      ctx.fillRect(x1, y + bh, Math.max(1, x2 - x1), specH - y - bh);
+      ctx.globalAlpha = x2 - x1 > 3 ? 0.30 : 0.70;
+      ctx.fillRect(x1, top, Math.max(1, x2 - x1), specH - top);
     }
     for (const { x, y, w: bw, h: bh, marker } of this._boxes) {
       ctx.globalAlpha = 1;

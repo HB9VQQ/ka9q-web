@@ -241,6 +241,40 @@
         }
       }
       
+      // HB9VQQ: an edge of the tuning bar is dragged to hz (offset from the tuned frequency, like the input
+      // fields). start = edges at the begin of the drag. The bar follows at once, send = tell the server, too.
+      function dragFilterEdge(side, hz, start, send) {
+        const mode = document.getElementById('mode').value.toLowerCase(), cw = mode.startsWith('cw');
+        const sign = side === 'low' ? -1 : 1, other = side === 'low' ? start.high : start.low;
+        const snap = cw ? 10 : 50, minWidth = cw ? 50 : 200;
+        let { low, high } = start, v = Math.round(hz / snap) * snap;
+        if (mode === 'am' || mode === 'sam') {
+          // SAM with one sideband: its edge moves alone, pulling the narrow one out gives both again
+          const narrow = sign * start[side] < EDGE_MIN_HZ, single = -sign * other < EDGE_MIN_HZ;
+          v = sign * Math.max(narrow ? 1000 : EDGE_MIN_HZ, Math.min(6000, sign * v));
+          if (mode === 'am' || !single) { low = -Math.abs(v); high = Math.abs(v); }
+          else if (side === 'low') low = v; else high = v;
+        } else {
+          const min = mode === 'usb' ? 1 : -6000, max = mode === 'lsb' ? -1 : 6000;
+          if (side === 'low') low = Math.max(min, Math.min(other - minWidth, v));
+          else high = Math.min(max, Math.max(other + minWidth, v));
+        }
+        const lowEl = document.getElementById('filterLowInput'), highEl = document.getElementById('filterHighInput');
+        lowEl.value = low; highEl.value = high;
+        const hold = spectrum.filterHold, key = low + ':' + high;
+        let sent = hold && hold.dragging ? hold.sent : null;
+        if (send && key !== sent) {
+          sent = key;
+          edgeEdited = side;
+          sendFilterEdges();
+          low = parseFloat(lowEl.value); high = parseFloat(highEl.value);
+        }
+        spectrum.filterHold = null;
+        spectrum.setFilter(low, high);
+        spectrum.filterHold = { low, high, sent, dragging: true, until: Date.now() + 60000 };
+        if (spectrum.bin_copy) spectrum.drawSpectrumWaterfall(spectrum.bin_copy, false);
+      }
+
 // ── HB9VQQ BEGIN: SAM sideband selection (sam-side.js) ──
       var samSide = window.SamSide ? new SamSide(function(low, high) {
         document.getElementById('filterLowInput').value  = low;

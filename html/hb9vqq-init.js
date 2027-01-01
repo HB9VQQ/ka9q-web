@@ -177,7 +177,8 @@ function setSolPill(label, value, cssClass) {
   // ── Filter bar drag ──
   (function() {
     let _filterDrag = null; // null | 'low' | 'high' | 'center'
-    let _filterStartX = 0, _filterStartLow = 0, _filterStartHigh = 0, _filterStartFreq = 0;
+    let _filterStartX = 0, _filterStartFreq = 0;
+    let _edgeStart = null, _edgeHz = null, _edgeTimer = null;   // _edgeHz: null until the mouse has moved
     const EDGE_TOL = 8; // px hit tolerance for edges
 
     function getFilterXs() {
@@ -188,23 +189,36 @@ function setSolPill(label, value, cssClass) {
       return { x0, x1, hzpp };
     }
 
+    // 'low' | 'high' | 'center' | null. Zoomed out far the bar is too narrow to take an edge, and a label or
+    // spot on top of an edge keeps its click.
+    function hitFilter(mx, e) {
+      const { x0, x1 } = getFilterXs(), w = x1 - x0;
+      if (w >= 20 && !targetAt(e)) {
+        const inside = Math.min(EDGE_TOL, w / 4), outside = 5;
+        if (mx >= x0 - outside && mx <= x0 + inside) return 'low';
+        if (mx >= x1 - inside && mx <= x1 + outside) return 'high';
+      }
+      return mx >= x0 + EDGE_TOL && mx <= x1 - EDGE_TOL ? 'center' : null;
+    }
+
+    // At most 10 commands a second: radiod builds a new filter for each
+    function moveEdge(hz) {
+      _edgeHz = hz;
+      dragFilterEdge(_filterDrag, hz, _edgeStart, !_edgeTimer);
+      _edgeTimer ??= setTimeout(() => { _edgeTimer = null; if (_edgeHz !== hz) moveEdge(_edgeHz); }, 100);
+    }
+
     spectrum.canvas.addEventListener('mousedown', function(e) {
       if (e.button !== 0) return;
       const specH = spectrum.spectrumHeight || (spectrum.canvas.height * (spectrum.spectrumPercent / 100));
       if (e.offsetY > specH) { _filterDrag = null; return; }
       const mx = e.offsetX;
-      const { x0, x1, hzpp } = getFilterXs();
-      const low  = parseFloat(document.getElementById('filterLowInput').value);
-      const high = parseFloat(document.getElementById('filterHighInput').value);
-      // Only capture center drag (not edges)
-      if (mx < x0 + EDGE_TOL || mx > x1 - EDGE_TOL) {
-        _filterDrag = null; return;
-      }
-      _filterDrag = 'center';
+      _filterDrag = hitFilter(mx, e);
+      if (!_filterDrag) return;
       _filterStartX = mx;
-      _filterStartLow = low;
-      _filterStartHigh = high;
       _filterStartFreq = spectrum.frequency;
+      _edgeStart = { low: Math.round(spectrum.filter_low), high: Math.round(spectrum.filter_high) };
+      _edgeHz = null;
       e.stopImmediatePropagation();
     }, true); // capture phase — fires before spectrum.js
 
@@ -215,9 +229,10 @@ function setSolPill(label, value, cssClass) {
       const cssW = rect.width;
       const hzpp = spectrum.spanHz / cssW;
       const dHz = (mx - _filterStartX) * hzpp;
-      const lowEl  = document.getElementById('filterLowInput');
-      const highEl = document.getElementById('filterHighInput');
-      if (_filterDrag === 'center') {
+      if (_filterDrag !== 'center') {
+        if (_edgeHz === null && Math.abs(mx - _filterStartX) < 3) return;   // a click changes nothing
+        moveEdge(_edgeStart[_filterDrag] + dHz);
+      } else {
         const newFreq = _filterStartFreq + dHz;
         const step = parseFloat(document.getElementById('step').value) || 100;
         const snapped = Math.round(newFreq / step) * step;
@@ -230,8 +245,14 @@ function setSolPill(label, value, cssClass) {
 
     window.addEventListener('mouseup', function(e) {
       if (!_filterDrag) return;
+      const side = _filterDrag;
       _filterDrag = null;
-      autoModeOnTune(spectrum.frequency);
+      if (side === 'center') { autoModeOnTune(spectrum.frequency); return; }
+      clearTimeout(_edgeTimer); _edgeTimer = null;
+      if (_edgeHz === null) return;
+      dragFilterEdge(side, _edgeHz, _edgeStart, true);
+      _edgeHz = null;
+      Object.assign(spectrum.filterHold, { dragging: false, until: Date.now() + 1000 });
     });
 
     // Change cursor on hover over filter edges/center
@@ -240,12 +261,8 @@ function setSolPill(label, value, cssClass) {
       const specH = spectrum.spectrumHeight || (spectrum.canvas.height * (spectrum.spectrumPercent / 100));
       if (e.offsetY > specH) { spectrum.canvas.style.cursor = ''; return; }
       const mx = e.offsetX;
-      const { x0, x1 } = getFilterXs();
-      if (mx > x0 + EDGE_TOL && mx < x1 - EDGE_TOL) {
-        spectrum.canvas.style.cursor = 'grab';
-      } else {
-        spectrum.canvas.style.cursor = '';
-      }
+      const hit = hitFilter(mx, e);
+      spectrum.canvas.style.cursor = hit === 'center' ? 'grab' : hit ? 'ew-resize' : targetAt(e) ? 'pointer' : '';
     });
   })();
   spectrum.canvas.addEventListener('pointermove', e => {
@@ -255,11 +272,11 @@ function setSolPill(label, value, cssClass) {
   // ── HB9VQQ BEGIN: click-to-tune: DX spot click tunes radio ──
 // A label or spot under the mouse: the mouseup in spectrum.js leaves the tuning to the click below. Tuning
 // to the clicked place first made the bar jump there and back.
-spectrum.clickTarget = e => {
-    if (_tuneDragged) return false;
+spectrum.clickTarget = e => !_tuneDragged && targetAt(e);
+function targetAt(e) {
     const rect = spectrum.canvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
     return !!(freqMarkers.atPoint(x, y) || dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y));
-};
+}
 spectrum.canvas.addEventListener('click', e => {
     if (_tuneDragged) return;
     const rect   = spectrum.canvas.getBoundingClientRect();

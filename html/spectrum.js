@@ -431,6 +431,10 @@ Spectrum.prototype.setFrequency = function(freq) {
 }
 
 Spectrum.prototype.setFilter = function(low,high) {
+    // HB9VQQ: while an edge is dragged, and until the server confirms it, its older values don't move the bar
+    const h = this.filterHold;
+    if (h && Date.now() < h.until && (h.dragging || Math.abs(low - h.low) > 1 || Math.abs(high - h.high) > 1)) return;
+    this.filterHold = null;
     this.filter_low=low;
     this.filter_high=high;
 }

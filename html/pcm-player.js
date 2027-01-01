@@ -98,7 +98,7 @@ PCMPlayer.prototype.createContext = function() {
     this._pannerNode.connect(this.audioCtx.destination);
 
     // Restore compressor state from localStorage
-    if (localStorage.getItem('compressorEnabled') === '1') {
+    if (localStorage.getItem('compressorEnabled') === '1' && !DigitalTune.active) {
         this._enableCompressor();
     }
 
@@ -125,6 +125,14 @@ PCMPlayer.prototype._disableCompressor = function() {
     try { this._compressorNode.disconnect(this.audioCtx.destination); } catch(e) {}
     try { this._pannerNode.connect(this.audioCtx.destination); } catch(e) {}
     this._compressorEnabled = false;
+};
+
+// [HB9VQQ] Not used on a digital frequency (digital-tune.js); the saved choice stays
+PCMPlayer.prototype.updateCompressor = function() {
+    if (this._destroyed) return;
+    const on = localStorage.getItem('compressorEnabled') === '1' && !DigitalTune.active;
+    if (on === this._compressorEnabled) return;
+    if (on) this._enableCompressor(); else this._disableCompressor();
 };
 
 // [HB9VQQ] Toggle compressor on/off

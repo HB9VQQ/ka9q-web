@@ -12,7 +12,7 @@
 
 // Order = priority when there is no room for all labels. offset and width in kHz: where the
 // signals are, seen from the dial frequency (mirrored in LSB); width 0 = a single frequency.
-// digital: a click also switches NR, EQ, Notch and RMNoise off (digital-tune.js)
+// digital: a click also switches NR, EQ, Notch, RMNoise and Compress off (digital-tune.js)
 const FREQ_MARKERS = [
   { label: 'FT8',  name: 'FT8', digital: true, mode: 'usb', offset: 0, width: 3, color: '#ff40ff',
     khz: [1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074] },

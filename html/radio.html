@@ -1368,6 +1368,7 @@ window.addEventListener('load', function() {
         // RMNoise: also when it was switched on while on a digital frequency
         if (digital !== wasDigital || (digital && AmNoise.rmNoiseActive())) rmNoise_updateModeSupport(mode);
         wasDigital = digital;
+        if (window._pcmPlayer) window._pcmPlayer.updateCompressor();
         var state = mode + digital + AmNoise.usedIn(mode);       // NR also depends on RMNoise
         if (state === shown) return;
         shown = state;
@@ -1376,6 +1377,7 @@ window.addEventListener('load', function() {
             el.disabled = !used;                       // the saved on/off choice stays
             el.classList.toggle('fx-idle', !used);
         }
+        set('compress-btn', !digital);
         set('autonotch-btn', !digital && !NOTCH_SKIP_MODES.has(mode));
         set('amnoise-btn', AmNoise.usedIn(mode));
         set('autoeq-btn', !digital && !EQ_SKIP_MODES.has(mode));

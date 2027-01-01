@@ -20,6 +20,7 @@
 <script src="floating-window.js"></script>
 <script src="onair-panel.js"></script>
 <script src="cw-panel.js"></script>
+<script src="varac-map.js"></script>
 <script src="varac-panel.js"></script>
 <script src="bcl-overlay.js"></script>
 <script src="freq-markers.js"></script>
@@ -170,6 +171,19 @@ body::before {
   box-shadow:0 4px 24px rgba(0,0,0,0.7); user-select:none; color:var(--txt); font:12px/1.4 var(--f-mono);
 }
 #varac-panel .oap-hdr { color:#ffd060 }
+#varac-panel .vap-map { border:1px solid var(--rule2); border-radius:3px; padding:2px 7px; font:10px var(--f-mono) }
+#varac-panel .vap-map.on { color:#ffd060; border-color:#ffd060 }
+#varac-panel .vap-close { margin-left:0 }
+.vmap-view { position:relative; height:320px; background:#0c1626 }
+.vmap-view svg { position:absolute; inset:0; width:100%; height:100% }
+.vmap-land path { fill:#1b2a3c }
+.vmap-land path + path { fill:none; stroke:#3b5068; stroke-width:0.6px; vector-effect:non-scaling-stroke }
+.vmap-dots g { cursor:pointer }
+.vmap-dots circle { stroke:#081018 }
+.vmap-dots .vmap-hit { fill:transparent; stroke:none }
+.vmap-dots text { font:11px var(--f-mono); fill:var(--txt-hi); stroke:#081018; stroke-width:3px; paint-order:stroke }
+.vmap-legend { display:flex; gap:14px; padding:5px 8px; border-bottom:1px solid var(--rule); color:var(--txt-dim); font-size:10px }
+.vmap-legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px }
 #varac-panel td:nth-child(2) { width:58px }
 #varac-panel td:nth-child(3) { width:60px; text-align:left }
 #varac-panel td:nth-child(4) { width:auto; text-align:left; font-size:10px; color:var(--txt-dim) }

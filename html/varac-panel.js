@@ -2,7 +2,8 @@
 // Optional window with the VarAC stations of the last hour: beacons, CQ calls and messages to all on the VarAC
 // calling frequency of the tuned band. Switched on and off under Options, off by default, also opened by a click
 // on the VarAC label in the spectrum (hb9vqq-init.js) and closed when that frequency is left, hidden while the band
-// category is Broadcast. varac-monitor.py on the server decodes them and writes varac.json.
+// category is Broadcast. The Map button shows the stations on a map (varac-map.js). varac-monitor.py on the server
+// decodes them and writes varac.json.
 
 window.VaracPanel = class VaracPanel extends FloatingWindow {
   constructor() {
@@ -13,12 +14,19 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     el.id = 'varac-panel'; el.hidden = true;
     el.innerHTML = `
       <div class="oap-hdr"><span>VARAC</span><span class="oap-count"></span>
-        <button type="button" title="Close">\u2715</button></div>
+        <button type="button" class="vap-map" title="Show the stations on a map">Map</button>
+        <button type="button" class="vap-close" title="Close">\u2715</button></div>
+      <div class="vmap" hidden></div>
       <div class="oap-body"><table><tbody></tbody></table></div>
       <div class="oap-filter"></div>`;
     document.body.appendChild(el);
     this._tbody = el.querySelector('tbody');
-    el.querySelector('button').addEventListener('click', () => this.setOn(false));
+    el.querySelector('.vap-close').addEventListener('click', () => this.setOn(false));
+    this._mapEl = el.querySelector('.vmap');
+    this._map = new VaracMap(this._mapEl, s => this._tune(s));
+    this._mapBtn = el.querySelector('.vap-map');
+    this._mapBtn.addEventListener('click', () => this._showMap(this._mapEl.hidden));
+    this._showMap(localStorage.getItem('varac_map') === '1');
     this._tbody.addEventListener('click', e => {
       const s = this._rows[e.target.closest('tr')?.dataset.i];
       if (s) this._tune(s);
@@ -48,6 +56,22 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     this.setOn(localStorage.getItem('varac_panel') === '1');
   }
 
+  _showMap(on) {
+    this._mapEl.hidden = !on;
+    this._mapBtn.classList.toggle('on', on);
+    localStorage.setItem('varac_map', on ? '1' : '0');
+    this._update();
+    this._fitHeight();
+  }
+
+  // The map makes the window tall: move it up if it ends below the page. Only when it opens, not after a drag
+  _fitHeight() {
+    if (this._el.hidden || this._mapEl.hidden) return;
+    this._fit = !this._data;                                 // again with the first list
+    const r = this._el.getBoundingClientRect(), y = Math.max(0, window.innerHeight - r.height);
+    if (r.top > y) this._moveTo(r.left, y);
+  }
+
   setOn(on) {
     this._on = on;
     if (this._checkbox) this._checkbox.checked = on;
@@ -71,7 +95,7 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     const show = this._on && this._category?.value !== 'broadcast';
     if (show === this._el.hidden) {
       this._el.hidden = !show;
-      if (show) this._restorePosition();
+      if (show) { this._restorePosition(); this._fit = true; }
     }
     if (!show || typeof spectrum === 'undefined') return;
     const d = this._data, now = Date.now() / 1000;
@@ -90,6 +114,7 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
       : !d.listening.length ? 'Decoder gets no audio'
       : !heard.length ? 'Not decoded on this band, only on ' + d.listening.join(', ') + ' kHz'
       : 'Listening on ' + heard.join(', ') + ' kHz' + (rows.length ? '' : ', nothing heard in the last hour');
+    if (!this._mapEl.hidden) this._map.draw(rows, d?.stations || [], now);
     const shown = JSON.stringify([cells, note]);
     this._rows = rows;
     if (shown === this._shown) return;
@@ -115,6 +140,7 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     }));
     this._el.querySelector('.oap-count').textContent = rows.length;
     this._el.querySelector('.oap-filter').textContent = note;
+    if (this._fit) this._fitHeight();
   }
 
   // Same steps as in onair-panel.js

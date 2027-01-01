@@ -70,7 +70,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
     const mode = this._overlay.modeFilter, newest = new Map();
     for (const s of this._cluster.recent()) {
       const time = Date.parse(s.time);
-      if (!dxpeditions?.find(s.dx_call)) continue;
+      if (!dxpeditions?.find(s.dx_call) || !this._receivable(s)) continue;
       if (spotterRegion !== 'All' && s._continent !== spotterRegion) continue;
       if (mode !== 'ALL' && s.mode !== mode) continue;
       const key = `${s.dx_call}|${Math.floor(s.frequency / 1000)}|${s.mode}`;
@@ -87,7 +87,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
     const cells = spots.map(s => {
       const min = Math.max(0, Math.round((Date.now() - Date.parse(s.time)) / 60000));
       return [s.dx_call, this._cluster.dxpeditions.find(s.dx_call).entity || '', String(s.frequency),
-              s.mode, min + ' min', this._receivable(s)];
+              s.mode, min + ' min'];
     });
     // Rebuild only when something changed: the overlay is redrawn all the time while panning
     const shown = JSON.stringify([cells, region, mode]);
@@ -97,8 +97,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
     this._tbody.replaceChildren(...cells.map((row, i) => {
       const tr = document.createElement('tr');
       tr.dataset.i = i;
-      if (!row[5]) { tr.className = 'oap-off'; tr.title = 'Outside the range of this receiver'; }
-      row.slice(0, 5).forEach((text, col) => {
+      row.forEach((text, col) => {
         const td = document.createElement('td');
         td.textContent = text;
         if (col === 0 || col === 3) td.style.color = this._overlay._modeColor(row[3]);
@@ -112,6 +111,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
     this._el.querySelector('.oap-filter').textContent = active.length ? 'Filter: ' + active.join(', ') : '';
   }
 
+  // Inside the range of this receiver; leaves out VHF spots and typing errors like 70074 for 7074
   _receivable(spot) {
     const rate = spectrum.input_samprate;
     return !(rate > 0) || spot.frequency * 1000 < rate / 2;
@@ -119,7 +119,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
 
   // Same steps as recalling a frequency memory: also changes band and centers the spectrum
   _tune(spot) {
-    if (!this._receivable(spot) || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
     document.getElementById('freq').value = spot.frequency.toFixed(3);
     setFrequencyW(false);                          // sets the mode by band plan
     if (spot.mode === 'CW') setMode('cwu');

@@ -1,6 +1,6 @@
 // varac-panel.js — HB9VQQ fork
-// Optional window with the VarAC stations of the last hour: beacons and CQ calls on the VarAC
-// calling frequencies. Switched on and off under Options, off by default, also opened by a click
+// Optional window with the VarAC stations of the last hour: beacons, CQ calls and messages to all on the VarAC
+// calling frequency of the tuned band. Switched on and off under Options, off by default, also opened by a click
 // on the VarAC label in the spectrum (hb9vqq-init.js) and closed when that frequency is left, hidden while the band
 // category is Broadcast. varac-monitor.py on the server decodes them and writes varac.json.
 
@@ -36,6 +36,7 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
       was = is;
     };
     setInterval(() => this._load(), 2000);
+    setInterval(() => this._update(), 300);   // follows a change of band
     this.setOn(localStorage.getItem('varac_panel') === '1');
   }
 
@@ -64,27 +65,40 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
       this._el.hidden = !show;
       if (show) this._restorePosition();
     }
-    if (!show) return;
+    if (!show || typeof spectrum === 'undefined') return;
     const d = this._data, now = Date.now() / 1000;
     // 3 minutes: the clocks of server and visitor may differ a little
     const live = d && now - d.updated < 180;
-    const rows = d?.stations || [];
+    // Only the tuned band: all amateur HF bands up to 20 m lie within 300 kHz of their VarAC frequency
+    const here = khz => Math.abs(spectrum.frequency / 1000 - khz) < 300;
+    const rows = (d?.stations || []).filter(s => here(s.khz));
+    const heard = (d?.listening || []).filter(here);
     const cells = rows.map(s => [s.call, s.kind, s.loc, String(s.khz),
-                                 Math.max(0, Math.round((now - s.time) / 60)) + ' min', s.info]);
+                                 s.snr == null ? '' : (s.snr > 0 ? '+' : '') + s.snr + ' dB',
+                                 Math.max(0, Math.round((now - s.time) / 60)) + ' min', s.info, s.text]);
     const note = !live ? 'Decoder not running on this receiver'
       : !d.listening.length ? 'Decoder gets no audio'
-      : 'Listening on ' + d.listening.join(', ') + ' kHz' + (rows.length ? '' : ', nothing heard in the last hour');
+      : !heard.length ? 'Not decoded on this band, only on ' + d.listening.join(', ') + ' kHz'
+      : 'Listening on ' + heard.join(', ') + ' kHz' + (rows.length ? '' : ', nothing heard in the last hour');
     const shown = JSON.stringify([cells, note]);
     this._rows = rows;
     if (shown === this._shown) return;
     this._shown = shown;
-    this._tbody.replaceChildren(...cells.map((row, i) => {
+    this._tbody.replaceChildren(...cells.flatMap((row, i) => {
       const tr = document.createElement('tr');
       tr.dataset.i = i;
-      tr.title = (row[5] ? 'Offers: ' + row[5] + '. ' : '') + 'Click to tune';
-      row.slice(0, 5).forEach(text => tr.appendChild(document.createElement('td')).textContent = text);
+      tr.title = (row[6] ? 'Offers: ' + row[6] + '. ' : '') + 'Click to tune';
+      row.slice(0, 6).forEach(text => tr.appendChild(document.createElement('td')).textContent = text);
       if (row[1] === 'CQ') tr.className = 'vap-cq';
-      return tr;
+      if (!row[7]) return tr;
+      const msg = document.createElement('tr');                // a message to all, on its own line
+      msg.dataset.i = i;
+      msg.title = tr.title;
+      tr.className = msg.className = 'vap-msg';
+      const td = msg.appendChild(document.createElement('td'));
+      td.colSpan = 6;
+      td.textContent = row[7];
+      return [tr, msg];
     }));
     this._el.querySelector('.oap-count').textContent = rows.length;
     this._el.querySelector('.oap-filter').textContent = note;

@@ -162,11 +162,10 @@ body::before {
 .oap-body td:nth-child(5) { width:62px; padding-right:8px; text-align:right; color:var(--txt-dim) }
 .oap-body tr { cursor:pointer }
 .oap-body tr:hover { background:rgba(0,212,200,0.12) }
-.oap-body tr.oap-off { cursor:default; opacity:0.45 }
 .oap-empty, .oap-filter { padding:5px 8px; color:var(--txt-dim); font-size:10px }
 .oap-filter:empty { display:none }
 #varac-panel {
-  position:fixed; z-index:200; top:310px; right:410px; width:320px;
+  position:fixed; z-index:200; top:310px; right:410px; width:382px;
   background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
   box-shadow:0 4px 24px rgba(0,0,0,0.7); user-select:none; color:var(--txt); font:12px/1.4 var(--f-mono);
 }
@@ -174,7 +173,11 @@ body::before {
 #varac-panel td:nth-child(2) { width:58px }
 #varac-panel td:nth-child(3) { width:60px; text-align:left }
 #varac-panel td:nth-child(4) { width:50px; text-align:right }
+#varac-panel td:nth-child(5) { width:58px; padding-right:4px; color:inherit }
+#varac-panel td:nth-child(6) { width:58px; padding-right:8px; text-align:right; color:var(--txt-dim) }
 #varac-panel .vap-cq td:nth-child(-n+2) { color:#ffd060 }
+#varac-panel .vap-msg td:nth-child(-n+2) { color:#7fd8ff }
+#varac-panel td[colspan] { white-space:normal; overflow-wrap:anywhere; font-weight:normal; user-select:text }
 .fx-idle { opacity:0.4; cursor:not-allowed }
 .cbtn.fx-idle { background:none !important; color:var(--txt-dim) !important }
 #cw-panel {

@@ -151,7 +151,8 @@ class Heard:
         with self.lock:
             new = now - self.stations.get(key, {'time': 0})['time'] > 20   # one beacon gives two records
             self.stations[key] = {**s, 'khz': khz, 'time': now}
-        if new: log(f"{khz} {s['kind']} {s['call']} {s['loc']} {s['info']}".rstrip())
+        snr = '' if s['snr'] is None else f"{s['snr']:+d} dB "
+        if new: log(f"{khz} {s['kind']} {s['call']} {snr}{s['loc']} {s['info']}".rstrip())
         self.write()
 
     def write(self):
@@ -172,14 +173,25 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
-def read(proc, khz, heard):
-    for line in proc.stdout:
+def stations(lines):
+    """Stations from the output of xara-monitor, with the SNR of the announcement sent 4 to 5 s before"""
+    snr, heard_at = None, 0
+    for line in lines:
         try:
-            s = station(json.loads(line))
+            rec = json.loads(line)
         except ValueError:
             continue
+        if rec.get('t') == 'unproto':
+            snr, heard_at = rec.get('snr'), rec.get('ts', 0)
+        s = station(rec)
         if s:
-            heard.add(khz, s)
+            near = snr is not None and 0 <= rec.get('ts', 0) - heard_at < 8
+            yield {**s, 'snr': round(snr) if near else None}
+
+
+def read(proc, khz, heard):
+    for s in stations(proc.stdout):
+        heard.add(khz, s)
 
 
 def listen(args, khz, heard):

@@ -229,13 +229,13 @@ void websocket_closed(struct session *sp) {
   control_set_frequency(sp,"0");
   sp->audio_active=false;
   if(sp->spectrum_active) {
-    pthread_mutex_lock(&sp->spectrum_mutex);
     sp->spectrum_active=false;
-    stop_spectrum_stream(sp);
-    pthread_mutex_unlock(&sp->spectrum_mutex);
-    // HB9VQQ: a client that closed before sending "S:" has no thread -> joining it was undefined
+    // HB9VQQ: a client that closed before sending "S:" has no thread -> joining it was undefined.
+    // Join before the stop, so the thread can't tune the channel again afterwards. The stop is
+    // needed without a thread too: init_control() has already created the channel.
     if (sp->spectrum_thread_started)
       pthread_join(sp->spectrum_task,NULL);
+    stop_spectrum_stream(sp);
   }
   pthread_mutex_unlock(&sp->ws_mutex);
 }
@@ -972,6 +972,11 @@ void stop_spectrum_stream(struct session *sp) {
   encode_int(&bp,COMMAND_TAG,tag);
   encode_int(&bp,DEMOD_TYPE,SPECT_DEMOD);
   encode_double(&bp,RADIO_FREQUENCY,0);
+  // HB9VQQ: always with the bin width. If the client closed before the first spectrum request,
+  // radiod has none yet, and its setup_narrowband() then loops forever in goodchoice(0): one
+  // core at 100 % until radiod is restarted.
+  encode_int(&bp,BIN_COUNT,sp->bins);
+  encode_float(&bp,NONCOHERENT_BIN_BW,(float)sp->bin_width);
   encode_eol(&bp);
   int const command_len = bp - cmdbuffer;
   for(int i = 0; i < 3; ++i) {

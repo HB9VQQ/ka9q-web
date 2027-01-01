@@ -146,7 +146,6 @@ function setSolPill(label, value, cssClass) {
 
   if (ageSelect) ageSelect.addEventListener('change', () => {
     dxCluster.maxAge = parseInt(ageSelect.value);
-    dxCluster.purge();
     dxOverlay.draw();
   });
   if (modeSelect) modeSelect.addEventListener('change', () => {

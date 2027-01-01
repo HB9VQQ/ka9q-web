@@ -97,6 +97,9 @@ function setSolPill(label, value, cssClass) {
   // HB9VQQ: CW decoder window, shown in CWU and CWL (Options)
   window._cwPanel = new CwPanel();
 
+  // HB9VQQ: VarAC stations decoded on the server (Options)
+  const varacPanel = new VaracPanel();
+
   // HB9VQQ: labels for FT8, SSTV, WSPR ... (Options)
   const freqMarkers = new FreqMarkers(spectrum);
 
@@ -263,6 +266,7 @@ spectrum.canvas.addEventListener('click', e => {
       noteModeSegment(hz);
       if (document.getElementById('mode').value !== marker.mode) setMode(marker.mode);
       else saveSettings();
+      if (marker.label === 'VarAC') varacPanel.setOn(true);
       return;
     }
     const spot   = dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y);

@@ -392,7 +392,9 @@ window.OnAirInfo = class OnAirInfo {
     if (d.qsl) out.push(['d', 'QSL: ' + d.qsl]);
     const home = OnAirInfo._webUrl(d.homepage);
     if (home) out.push(['', 'Homepage: ' + home.hostname.replace(/^www\./, ''), home.href]);
-    out.push(['', 'QRZ.com: ' + spot.dx_call, 'https://www.qrz.com/db/' + encodeURIComponent(spot.dx_call)]);
+    // QRZ does not find calls like S79/OL1T with the slash as %2F
+    const call = spot.dx_call.split('/').map(encodeURIComponent).join('/');
+    out.push(['', 'QRZ.com: ' + spot.dx_call, 'https://www.qrz.com/db/' + call]);
     return out;
   }
   // flipX: right edge of the box when there is no room to the right of clientX

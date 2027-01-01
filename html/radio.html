@@ -19,6 +19,7 @@
 <script src="floating-window.js"></script>
 <script src="onair-panel.js"></script>
 <script src="cw-panel.js"></script>
+<script src="varac-panel.js"></script>
 <script src="bcl-overlay.js"></script>
 <script src="freq-markers.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -163,6 +164,16 @@ body::before {
 .oap-body tr.oap-off { cursor:default; opacity:0.45 }
 .oap-empty, .oap-filter { padding:5px 8px; color:var(--txt-dim); font-size:10px }
 .oap-filter:empty { display:none }
+#varac-panel {
+  position:fixed; z-index:200; top:310px; right:410px; width:320px;
+  background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
+  box-shadow:0 4px 24px rgba(0,0,0,0.7); user-select:none; color:var(--txt); font:12px/1.4 var(--f-mono);
+}
+#varac-panel .oap-hdr { color:#ffd060 }
+#varac-panel td:nth-child(2) { width:58px }
+#varac-panel td:nth-child(3) { width:60px; text-align:left }
+#varac-panel td:nth-child(4) { width:50px; text-align:right }
+#varac-panel .vap-cq td:nth-child(-n+2) { color:#ffd060 }
 .fx-idle { opacity:0.4; cursor:not-allowed }
 .cbtn.fx-idle { background:none !important; color:var(--txt-dim) !important }
 #cw-panel {

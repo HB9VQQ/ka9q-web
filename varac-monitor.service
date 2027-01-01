@@ -1,0 +1,18 @@
+[Unit]
+Description=VarAC calling frequencies for the ka9q-web page
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/varac-monitor.py -s 127.0.0.1:8082 14105 7105
+Restart=always
+RestartSec=10
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/usr/local/share/ka9q-web/html
+
+[Install]
+WantedBy=multi-user.target

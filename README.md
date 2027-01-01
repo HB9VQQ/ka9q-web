@@ -128,6 +128,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * **ON AIR badge for DXpeditions** — spots of DXpeditions that are running now get a red ON AIR badge, a solid line and their own rows. One spot per band and mode is kept for them. The list comes from [DA6IT.de](https://da6it.de/en/dxpeditions/) via `dxpeditions-to-json.py`; without the list all spots look normal
 * **Info box on the ON AIR badge** — hover to see country, spotter and comment, other active bands, dates, IOTA, operator info, QSL and links to QRZ.com and, where the [NG3K ADXO](https://www.ng3k.com/Misc/adxo.html) calendar has one, the homepage of the DXpedition. Click the badge to tune
 * **Known frequencies** (`freq-markers.js`) — labels in the noise at the bottom of the spectrum for FT8, FT4, SSTV, WSPR, JS8, PSK31, VarAC, Olivia, NCDXF beacons, QRP, digital voice and emergency frequencies on the HF amateur bands (IARU Region 1). Click a label to tune to the dial frequency in the right mode, hover for the full name. Labels without room are left out until you zoom in. Hidden in the Broadcast category; switch under Options, on by default
+* **VarAC window** (`varac-panel.js`) — optional list of the VarAC beacons and CQ calls heard in the last hour on the calling frequencies 14105 and 7105 kHz, with locator. Switch it on under Options, click a row to tune. Decoded on the server by `varac-monitor.py` with the receive-only `xara-monitor`; only the 500 Hz calling channel is decoded, chats move to other frequencies
 * **DXpeditions ON AIR window** (`onair-panel.js`) — optional list of all DXpeditions being spotted now, on all bands, newest spot first. Switch it on under Options; it is shown while the band category is Amateur, hidden while it is Broadcast, and with Utility shown only if the tuned frequency is in an amateur band. Click a row to tune, hover for the info box. The Age, Mode and Spotter Region settings apply
 
 ### CW decoder (`cw-panel.js`, `cw-decoder-worker.js`)
@@ -272,6 +273,9 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `dx-cluster-bridge.service` | `/etc/systemd/system/` |
 | `dxpeditions-to-json.py` | `/usr/local/bin/` |
 | `dxpeditions.service`, `dxpeditions.timer` | `/etc/systemd/system/` |
+| `html/varac-panel.js` | `/usr/local/share/ka9q-web/html/` |
+| `varac-monitor.py` | `/usr/local/bin/` |
+| `varac-monitor.service` | `/etc/systemd/system/` |
 | `rmnoise-proxy.py` | `/usr/local/bin/` |
 | `rmnoise-proxy.service` | `/etc/systemd/system/` |
 | `rotator-proxy.py` | `/usr/local/bin/` |
@@ -363,6 +367,22 @@ sudo install -m 644 dxpeditions.service dxpeditions.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now dxpeditions.timer
 sudo systemctl start dxpeditions.service
+```
+
+### Optional: VarAC window
+
+Needed on one host per antenna; the service listens through the ka9q-web on port 8082 (change it in
+`varac-monitor.service`) and shows up there as one listener per frequency. Building the decoder needs
+Rust 1.85 or newer from [rustup.rs](https://rustup.rs).
+
+```bash
+sudo apt install git pkg-config libasound2-dev
+./build-xara-monitor.sh
+sudo install -m 755 varac-monitor.py /usr/local/bin/
+sudo install -m 644 varac-monitor.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now varac-monitor
+journalctl -u varac-monitor -f
 ```
 
 ---

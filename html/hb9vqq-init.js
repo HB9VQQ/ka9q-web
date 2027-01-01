@@ -97,6 +97,9 @@ function setSolPill(label, value, cssClass) {
   // HB9VQQ: CW decoder window, shown in CWU and CWL (Options)
   window._cwPanel = new CwPanel();
 
+  // HB9VQQ: VarAC stations decoded on the server (Options)
+  new VaracPanel();
+
   // HB9VQQ: labels for FT8, SSTV, WSPR ... (Options)
   const freqMarkers = new FreqMarkers(spectrum);
 

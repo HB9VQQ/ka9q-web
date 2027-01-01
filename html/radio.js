@@ -662,7 +662,9 @@
           console.log("loadSettings() returned false, setting defaults");
           setDefaultSettings(); 
         }
-        noteModeSegment(spectrum.frequency); // HB9VQQ: keep the restored mode
+        // HB9VQQ: keep the restored mode
+        if (DigitalTune.active) noteLabelMode(spectrum.frequency, document.getElementById('mode').value);
+        else noteModeSegment(spectrum.frequency);
         noteModeForStep(document.getElementById('mode').value); // HB9VQQ: and the restored step
         spectrum.radio_pointer = this;
         page_title = "";
@@ -1086,6 +1088,13 @@
         return mode ? Math.floor(hz / 1000000) + mode : '';
     }
     function noteModeSegment(hz) { _modeSegment = modeSegment(hz); }
+
+    // After a label in the spectrum (e.g. VarAC on 7105 kHz: USB in the LSB segment): a mode that
+    // differs from the band plan belongs to this frequency only, the next tuning step switches back.
+    function noteLabelMode(hz, mode) {
+        noteModeSegment(hz);
+        if (_modeSegment && mode !== amateurMode(hz)) _modeSegment = 'label';
+    }
 
     // For tuning by click, drag, wheel, arrow keys and the +/- buttons
     function autoModeOnTune(hz, exact = false) {

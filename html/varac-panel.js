@@ -1,7 +1,7 @@
 // varac-panel.js — HB9VQQ fork
 // Optional window with the VarAC stations of the last hour: beacons and CQ calls on the VarAC
 // calling frequencies. Switched on and off under Options, off by default, also opened by a click
-// on the VarAC label in the spectrum (hb9vqq-init.js), hidden while the band
+// on the VarAC label in the spectrum (hb9vqq-init.js) and closed when that frequency is left, hidden while the band
 // category is Broadcast. varac-monitor.py on the server decodes them and writes varac.json.
 
 window.VaracPanel = class VaracPanel extends FloatingWindow {
@@ -28,6 +28,13 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     this._checkbox?.addEventListener('change', () => this.setOn(this._checkbox.checked));
     this._category = document.getElementById('band_category');
     this._category?.addEventListener('change', () => this._update());
+    const atVarac = hz => FREQ_MARKERS.some(m => m.label === 'VarAC' && m.khz.includes(hz / 1000));
+    let was = atVarac(DigitalTune._hz);
+    DigitalTune.onChange = hz => {
+      const is = atVarac(hz);
+      if (was && !is) this.setOn(false);
+      was = is;
+    };
     setInterval(() => this._load(), 2000);
     this.setOn(localStorage.getItem('varac_panel') === '1');
   }
@@ -90,5 +97,6 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     setFrequencyW(false);
     DigitalTune.set(s.khz * 1000);
     setMode('usb');
+    noteLabelMode(s.khz * 1000, 'usb');
   }
 };

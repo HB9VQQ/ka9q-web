@@ -7,9 +7,12 @@
 window.DigitalTune = {
   _hz: Number(localStorage.getItem('digital_hz')) || 0,   // kept over a reload
 
+  onChange: null,   // varac-panel.js closes its window with it
+
   set(hz) {
     this._hz = hz;
     if (hz) localStorage.setItem('digital_hz', hz); else localStorage.removeItem('digital_hz');
+    this.onChange?.(hz);
   },
 
   get active() {

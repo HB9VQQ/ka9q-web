@@ -28,7 +28,15 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     this._checkbox?.addEventListener('change', () => this.setOn(this._checkbox.checked));
     this._category = document.getElementById('band_category');
     this._category?.addEventListener('change', () => this._update());
-    const atVarac = hz => FREQ_MARKERS.some(m => m.label === 'VarAC' && m.khz.includes(hz / 1000));
+    // The calling frequencies and the slots for answers, up to 5 x 750 Hz beside them
+    const atVarac = hz => {
+      const label = FREQ_MARKERS.find(m => m.khz.includes(hz / 1000));
+      if (label) return label.label === 'VarAC';
+      return FREQ_MARKERS.some(m => m.label === 'VarAC' && m.khz.some(khz => {
+        const d = hz - khz * 1000;
+        return Math.abs(d) <= 3750 && d % 750 === 0;
+      }));
+    };
     let was = atVarac(DigitalTune._hz);
     DigitalTune.onChange = hz => {
       const is = atVarac(hz);
@@ -73,9 +81,11 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     const here = khz => Math.abs(spectrum.frequency / 1000 - khz) < 300;
     const rows = (d?.stations || []).filter(s => here(s.khz));
     const heard = (d?.listening || []).filter(here);
-    const cells = rows.map(s => [s.call, s.kind, s.loc, String(s.khz),
+    // A CQ shows where the station listens for answers
+    const cells = rows.map(s => [s.call, s.kind, s.loc, (s.info || '').replaceAll(',', ''),
+                                 String(s.khz + (s.hz || 0) / 1000),
                                  s.snr == null ? '' : (s.snr > 0 ? '+' : '') + s.snr + ' dB',
-                                 Math.max(0, Math.round((now - s.time) / 60)) + ' min', s.info, s.text]);
+                                 Math.max(0, Math.round((now - s.time) / 60)) + ' min', s.hz, s.text]);
     const note = !live ? 'Decoder not running on this receiver'
       : !d.listening.length ? 'Decoder gets no audio'
       : !heard.length ? 'Not decoded on this band, only on ' + d.listening.join(', ') + ' kHz'
@@ -87,17 +97,20 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     this._tbody.replaceChildren(...cells.flatMap((row, i) => {
       const tr = document.createElement('tr');
       tr.dataset.i = i;
-      tr.title = (row[6] ? 'Offers: ' + row[6] + '. ' : '') + 'Click to tune';
-      row.slice(0, 6).forEach(text => tr.appendChild(document.createElement('td')).textContent = text);
+      tr.title = (row[7] ? `Listens ${Math.abs(row[7])} Hz ${row[7] > 0 ? 'above' : 'below'} the calling frequency. ` : '')
+                 + (/email|AI|BBS/.test(row[3]) ? 'Offers ' + row[3].replace('EmComm ', '').replaceAll(' ', ', ') + '. ' : '')
+                 + 'Click to tune';
+      row.slice(0, 7).forEach(text => tr.appendChild(document.createElement('td')).textContent = text);
       if (row[1] === 'CQ') tr.className = 'vap-cq';
-      if (!row[7]) return tr;
+      if (row[3].includes('EmComm')) tr.cells[3].className = 'vap-em';
+      if (!row[8]) return tr;
       const msg = document.createElement('tr');                // a message to all, on its own line
       msg.dataset.i = i;
       msg.title = tr.title;
       tr.className = msg.className = 'vap-msg';
       const td = msg.appendChild(document.createElement('td'));
-      td.colSpan = 6;
-      td.textContent = row[7];
+      td.colSpan = 7;
+      td.textContent = row[8];
       return [tr, msg];
     }));
     this._el.querySelector('.oap-count').textContent = rows.length;
@@ -107,10 +120,11 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
   // Same steps as in onair-panel.js
   _tune(s) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
-    document.getElementById('freq').value = s.khz.toFixed(3);
+    const hz = s.khz * 1000 + (s.hz || 0);
+    document.getElementById('freq').value = (hz / 1000).toFixed(3);
     setFrequencyW(false);
-    DigitalTune.set(s.khz * 1000);
+    DigitalTune.set(hz);
     setMode('usb');
-    noteLabelMode(s.khz * 1000, 'usb');
+    noteLabelMode(hz, 'usb');
   }
 };

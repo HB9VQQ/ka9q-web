@@ -112,11 +112,27 @@ def record(text):
     call = m and m[4].strip()
     if not m or not CALL.fullmatch(call):
         return None
-    info = []
-    if m[1] == '2':
-        bits = ord(m[2][1]) - 65 if 'A' <= m[2][1] <= 'P' else 0
-        info = [name for bit, name in ((2, 'email'), (4, 'AI'), (8, 'BBS')) if bits & bit]
-    return {'call': call, 'kind': 'CQ' if m[1] == '1' else 'Beacon', 'loc': m[3].strip(), 'info': ', '.join(info)}
+    if m[1] == '1':
+        return {'call': call, 'kind': 'CQ', 'loc': m[3].strip(), 'info': '', 'hz': slot_hz(m[2])}
+    bits = ord(m[2][1]) - 65 if 'A' <= m[2][1] <= 'P' else 0
+    info = [name for bit, name in ((1, 'EmComm'), (2, 'email'), (4, 'AI'), (8, 'BBS')) if bits & bit]
+    return {'call': call, 'kind': 'Beacon', 'loc': m[3].strip(), 'info': ', '.join(info)}
+
+
+def slot_hz(slot):
+    """Offset from the calling frequency of the slot where a CQ is answered"""
+    n = int(slot) if slot.isdecimal() else 0
+    return -750 * n if 1 <= n <= 5 else 750 * (n - 10) if 11 <= n <= 15 else 0
+
+
+def callsign_frame(call):
+    """Station from a CQ frame, which has only a callsign. VarAC puts the meaning in the number after
+    it (read from vara-by-ear): 9 and 8 are simple beacons, 8 of an EmComm station, others the slot."""
+    base, _, n = call.partition('-')
+    if n in ('8', '9'):
+        return {'call': base, 'kind': 'Beacon', 'loc': '', 'info': 'EmComm' if n == '8' else ''}
+    hz = slot_hz(n)
+    return {'call': base if hz else call, 'kind': 'CQ', 'loc': '', 'info': '', 'hz': hz}
 
 
 def broadcast(frame, n):
@@ -138,7 +154,7 @@ def station(rec):
     """Station from one JSON record of xara-monitor, or None"""
     kind = rec.get('t')
     if kind == 'cq' and CALL.fullmatch(rec.get('call', '')):
-        return {'call': rec['call'], 'kind': 'CQ', 'loc': '', 'info': ''}
+        return callsign_frame(rec['call'])
     if kind == 'kiss' and rec.get('cmd', 2) & 15 in (0, 1):    # text broadcast
         got = broadcast(rec.get('data', '').encode('latin-1', 'replace'), 6 + (rec['cmd'] & 15))
         if got and CALL.fullmatch(got[0]) and got[2]:
@@ -170,11 +186,14 @@ class Heard:
     def add(self, khz, s):
         key, now = (s['call'], khz, s['kind'], s.get('text')), int(time.time())
         with self.lock:
-            new = now - self.stations.get(key, {'time': 0})['time'] > 20   # one beacon gives two records
+            old = self.stations.get(key, {'time': 0})
+            new = now - old['time'] > 20                       # one beacon gives two records
+            if s['kind'] == 'Beacon' and not s['loc'] and old.get('loc'):   # simple after a full one
+                s = {**s, 'loc': old['loc'], 'info': old['info']}
             if s['kind'] in ('CQ', 'Beacon', 'To all'):        # messages to one station only go to the log
                 self.stations[key] = {**s, 'khz': khz, 'time': now}
-        snr = '' if s['snr'] is None else f"{s['snr']:+d} dB "
-        if new: log(f"{khz} {s['kind']} {s['call']} {snr}{s['loc']} {s['info']}{s.get('text', '')}".rstrip())
+        if new: log(*filter(None, (khz, s['kind'], s['call'], s['snr'] is not None and f"{s['snr']:+d} dB", s['loc'],
+                                   s['info'], s.get('text'), s.get('hz') and f"slot {s['hz']:+d} Hz")))
         self.write()
 
     def write(self):

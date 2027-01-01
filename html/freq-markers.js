@@ -5,7 +5,9 @@
 // dial frequency and sets the mode.
 //
 // Sources: IARU Region 1 HF band plan 2020 (image, QRP, digital voice, emergency, beacons),
-// sigidwiki.com (WSPR, JS8) and the usual WSJT-X dial frequencies (FT8, FT4).
+// sigidwiki.com (WSPR, JS8) and the usual WSJT-X dial frequencies (FT8, FT4);
+// VarAC: published calling frequency list (17 m: some lists say 18107); Olivia: centers from
+// g7vrd.co.uk/olivia minus 1.5 kHz audio, 160 m left out because the sources disagree.
 
 // Order = priority when there is no room for all labels. offset and width in kHz: where the
 // signals are, seen from the dial frequency (mirrored in LSB); width 0 = a single frequency.
@@ -22,6 +24,11 @@ const FREQ_MARKERS = [
     khz: [1842, 3578, 7078, 10130, 14078, 18104, 21078, 24922, 28078] },
   { label: 'PSK31', name: 'PSK31', mode: 'usb', offset: 0, width: 3, color: '#70c8ff',
     khz: [1838, 3580, 7040, 14070, 21070, 24920, 28120] },
+  { label: 'VarAC', name: 'VarAC chat (VARA), calling frequency', mode: 'usb', offset: 0, width: 3, color: '#ffd060',
+    khz: [3595, 7105, 10133, 14105, 18106, 21105, 24927, 28105] },
+  // 8/250, 250 Hz wide around 1500 Hz audio
+  { label: 'OLIVIA', name: 'Olivia 8/250, calling frequency', mode: 'usb', offset: 1.375, width: 0.25, color: '#a0e070',
+    khz: [3571.4, 7071.4, 10141.4, 14071.4, 18101.4, 21071.4, 24921.4, 28121.4] },
   { label: 'NCDXF', name: 'NCDXF/IARU beacons', mode: 'cwu', width: 0, color: '#60ff90',
     khz: [14100, 18110, 21150, 24930, 28200] },
   { label: 'CW QRP', name: 'CW QRP (low power)', mode: 'cwu', width: 0, color: '#40e0e0',

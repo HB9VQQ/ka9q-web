@@ -119,11 +119,32 @@ def record(text):
     return {'call': call, 'kind': 'CQ' if m[1] == '1' else 'Beacon', 'loc': m[3].strip(), 'info': ', '.join(info)}
 
 
+def broadcast(frame, n):
+    """(from, to, text) of a text broadcast: an AX.25 UI frame with callsigns of n characters, or None"""
+    def address(pos):
+        call = bytes(b >> 1 for b in frame[pos:pos + n]).decode('latin-1').strip()
+        ssid = frame[pos + n] >> 1 & 15
+        return f'{call}-{ssid}' if ssid else call
+    end = 2 * n + 1                                           # last byte of the two addresses
+    while end < len(frame) and not frame[end] & 1:            # repeaters
+        end += n + 1
+    if len(frame) < end + 4 or frame[end + 1] != 3:
+        return None
+    text = ''.join(c if c.isprintable() else ' ' for c in frame[end + 3:].decode('utf-8', 'replace'))
+    return address(n + 1), address(0), ' '.join(text.split())[:300]
+
+
 def station(rec):
     """Station from one JSON record of xara-monitor, or None"""
     kind = rec.get('t')
     if kind == 'cq' and CALL.fullmatch(rec.get('call', '')):
         return {'call': rec['call'], 'kind': 'CQ', 'loc': '', 'info': ''}
+    if kind == 'kiss' and rec.get('cmd', 2) & 15 in (0, 1):    # text broadcast
+        got = broadcast(rec.get('data', '').encode('latin-1', 'replace'), 6 + (rec['cmd'] & 15))
+        if got and CALL.fullmatch(got[0]) and got[2]:
+            return {'call': got[0], 'kind': 'To all' if got[1] == 'ALL' else 'To ' + got[1],
+                    'loc': '', 'info': '', 'text': got[2]}
+        return None
     if kind == 'kiss':
         return record(rec.get('data', ''))
     if kind == 'payload':       # xara-monitor leaves out the text when it missed the announcement before it
@@ -142,17 +163,18 @@ class Heard:
         try:
             with open(path) as f:                             # keep the list over a restart
                 for s in json.load(f)['stations']:
-                    self.stations[s['call'], s['khz'], s['kind']] = s
+                    self.stations[s['call'], s['khz'], s['kind'], s.get('text')] = s
         except (OSError, ValueError, KeyError, TypeError):
             pass
 
     def add(self, khz, s):
-        key, now = (s['call'], khz, s['kind']), int(time.time())
+        key, now = (s['call'], khz, s['kind'], s.get('text')), int(time.time())
         with self.lock:
             new = now - self.stations.get(key, {'time': 0})['time'] > 20   # one beacon gives two records
-            self.stations[key] = {**s, 'khz': khz, 'time': now}
+            if s['kind'] in ('CQ', 'Beacon', 'To all'):        # messages to one station only go to the log
+                self.stations[key] = {**s, 'khz': khz, 'time': now}
         snr = '' if s['snr'] is None else f"{s['snr']:+d} dB "
-        if new: log(f"{khz} {s['kind']} {s['call']} {snr}{s['loc']} {s['info']}".rstrip())
+        if new: log(f"{khz} {s['kind']} {s['call']} {snr}{s['loc']} {s['info']}{s.get('text', '')}".rstrip())
         self.write()
 
     def write(self):
@@ -174,7 +196,7 @@ def log(*a):
 
 
 def stations(lines):
-    """Stations from the output of xara-monitor, with the SNR of the announcement sent 4 to 5 s before"""
+    """Stations from the output of xara-monitor, with the SNR of the announcement before them"""
     snr, heard_at = None, 0
     for line in lines:
         try:
@@ -185,7 +207,9 @@ def stations(lines):
             snr, heard_at = rec.get('snr'), rec.get('ts', 0)
         s = station(rec)
         if s:
-            near = snr is not None and 0 <= rec.get('ts', 0) - heard_at < 8
+            # Long broadcasts take a while. A bare payload may belong to a missed announcement.
+            limit = 8 if rec['t'] == 'payload' else 60
+            near = snr is not None and 0 <= rec.get('ts', 0) - heard_at < limit
             yield {**s, 'snr': round(snr) if near else None}
 
 

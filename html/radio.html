@@ -20,6 +20,7 @@
 <script src="floating-window.js"></script>
 <script src="onair-panel.js"></script>
 <script src="cw-panel.js"></script>
+<script src="olivia-panel.js"></script>
 <script src="varac-map.js"></script>
 <script src="varac-panel.js"></script>
 <script src="bcl-overlay.js"></script>
@@ -198,13 +199,17 @@ body::before {
 #varac-panel td[colspan] { white-space:normal; overflow-wrap:anywhere; font-weight:normal; user-select:text }
 .fx-idle { opacity:0.4; cursor:not-allowed }
 .cbtn.fx-idle { background:none !important; color:var(--txt-dim) !important }
-#cw-panel {
+#cw-panel, #olivia-panel {
   position:fixed; z-index:200; top:310px; left:20px; width:min(520px, calc(100vw - 40px));
   background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
   box-shadow:0 4px 24px rgba(0,0,0,0.7); color:var(--txt); font:14px/1.5 var(--f-mono);
 }
 #cw-panel .oap-hdr { color:var(--teal); user-select:none }
-#cw-panel .cwp-status { color:var(--txt-dim); font-weight:400; letter-spacing:0 }
+#olivia-panel .oap-hdr { color:#a0e070; user-select:none }
+#olivia-panel select { margin-left:auto; background:var(--ink3); color:var(--txt); border:1px solid var(--rule2); border-radius:3px; font:10px var(--f-mono) }
+#olivia-panel .oap-hdr button { margin-left:0 }
+#olivia-panel .olp-clear { font-size:10px }
+.cwp-status { color:var(--txt-dim); font-weight:400; letter-spacing:0 }
 #cw-panel .cwp-clear { margin-left:auto; font-size:10px }
 #cw-panel .cwp-clear + button { margin-left:0 }
 .cwp-text { height:108px; min-height:44px; overflow-y:auto; resize:vertical; padding:6px 10px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--txt-hi) }

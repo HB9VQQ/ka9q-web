@@ -604,6 +604,7 @@
                 audio_data[i]=audio_data[i+1];
                 audio_data[i+1]=tmp;
               }
+              if (window._oliviaPanel) _oliviaPanel.feed(audio_data);
               if (window._cwPanel) _cwPanel.feed(audio_data); // HB9VQQ: before RMNoise, which makes the decoding worse
               // push onto audio queue
               if (coChannel) audio_data = coChannel.process(audio_data, timestamp); // HB9VQQ

@@ -106,7 +106,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
       });
       return tr;
     }));
-    this._el.querySelector('.oap-count').textContent = new Set(spots.map(s => s.dx_call)).size;
+    this._el.querySelector('.oap-count').textContent = spots.length;
     this._el.querySelector('.oap-empty').hidden = spots.length > 0;
     const active = [region !== 'All' && 'Spotters: ' + region, mode !== 'ALL' && 'Mode: ' + mode].filter(Boolean);
     this._el.querySelector('.oap-filter').textContent = active.length ? 'Filter: ' + active.join(', ') : '';

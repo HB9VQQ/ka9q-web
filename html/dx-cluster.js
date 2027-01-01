@@ -163,14 +163,21 @@ window.DXCluster = class DXCluster {
     if (Date.parse(this._spots.get(key)?.time) > Date.parse(spot.time)) return;
     this._spots.set(key, spot);
   }
+  // HB9VQQ: keep the spots for the longest Age choice (60 min). Deleting by the chosen age lost
+  // them for good: after 15 min and back to 30 min the older ones were missing.
   purge() {
-    const cutoff = Date.now() - this.maxAge * 60000;
+    const cutoff = Date.now() - Math.max(60, this.maxAge) * 60000;
     for (const [call, spot] of this._spots)
       if (Date.parse(spot.time) < cutoff) this._spots.delete(call);
   }
+  /** The spots that are not older than the chosen age */
+  recent() {
+    const cutoff = Date.now() - this.maxAge * 60000;
+    return [...this._spots.values()].filter(s => !(Date.parse(s.time) < cutoff));
+  }
   getSpotsInRange(lowHz, highHz) {
     const out = [];
-    for (const spot of this._spots.values()) {
+    for (const spot of this.recent()) {
       const hz = spot.frequency * 1000;
       if (hz >= lowHz && hz <= highHz) {
         if (this.spotterRegion === 'All' || spot._continent === this.spotterRegion) out.push(spot);
@@ -240,7 +247,7 @@ window.DXOverlay = class DXOverlay {
     if (!this.enabled || !this._spectrum.spanHz) return;
     const now = Date.now(), maxAge = this._cluster.maxAge;
     const vis = [], onAir = [];
-    for (const spot of this._cluster._spots.values()) {
+    for (const spot of this._cluster.recent()) {
       if (this.modeFilter !== 'ALL' && spot.mode !== this.modeFilter) continue;
       if (this._cluster.spotterRegion !== 'All' && spot._continent !== this._cluster.spotterRegion) continue;
       const x = this.freqToX(spot.frequency * 1000);
@@ -371,7 +378,7 @@ window.OnAirInfo = class OnAirInfo {
     if (spot.comment) out.push(['q', `\u201C${spot.comment}\u201D`]);
     // where else it is active: newest spot per band and mode, with the region filter
     const region = this._cluster.spotterRegion, others = new Map();
-    for (const s of this._cluster._spots.values()) {
+    for (const s of this._cluster.recent()) {
       if (DXpeditions.key(s.dx_call) !== DXpeditions.key(spot.dx_call)) continue;
       if (region !== 'All' && s._continent !== region) continue;
       const k = Math.floor(s.frequency / 1000) + s.mode;

@@ -1,12 +1,12 @@
 // floating-window.js — HB9VQQ fork
-// Shared by the optional windows (onair-panel.js, cw-panel.js): drag by the header,
+// Shared by the optional windows (onair-panel.js, cw-panel.js, ...): drag by the header,
 // remember the position, stay inside the page. Subclasses set this._el and this._posKey.
 
 window.FloatingWindow = class FloatingWindow {
   _makeDraggable(hdr) {
     let dx = 0, dy = 0;
     hdr.addEventListener('pointerdown', e => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button, select')) return;
       const r = this._el.getBoundingClientRect();
       dx = e.clientX - r.left; dy = e.clientY - r.top;
       hdr.setPointerCapture(e.pointerId);

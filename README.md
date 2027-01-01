@@ -139,6 +139,10 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * The model and its runtime (16 MB) are loaded only when the window is shown for the first time
 * Uses the [DeepCW](https://github.com/e04/deepcw-engine) model and ONNX Runtime Web, both MIT License, see `html/cw-licenses.txt`
 
+### Olivia decoder (`olivia-panel.js`, `olivia-decoder-worker.js`)
+
+A click on an OLIVIA label in the spectrum tunes there and opens a window with the decoded text. The decoder runs in the visitor's browser and only while the window is open; leaving the frequency closes it. *Auto* tries 8/250, 8/500, 16/500, 32/1000, 4/250, 4/125 and 16/1000 at once, or pick one. A signal may be up to 150 Hz off. Text comes in blocks, 2 to 6 seconds late at 8/250. Only text that clearly stands out of the noise is shown, so the window stays empty on a free frequency. Olivia was created by Pawel Jalocha, SP9VRC; the decoder follows his modem as found in fldigi and was checked against it: same error rate in steady noise down to -15 dB (noise in 2500 Hz, 8/250), some more gaps in deep fading.
+
 ### DX cluster bridge (`dx-cluster-bridge.py`)
 
 * Python asyncio bridge: DX Spider telnet → WebSocket JSON
@@ -267,7 +271,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/hb9vqq-init.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/onair-panel.js` | `/usr/local/share/ka9q-web/html/` |
-| `html/floating-window.js`, `html/cw-*` | `/usr/local/share/ka9q-web/html/` |
+| `html/floating-window.js`, `html/cw-*`, `html/olivia-*` | `/usr/local/share/ka9q-web/html/` |
 | `html/bcl-overlay.js` | `/usr/local/share/ka9q-web/html/` |
 | `dx-cluster-bridge.py` | `/usr/local/bin/` |
 | `dx-cluster-bridge.service` | `/etc/systemd/system/` |

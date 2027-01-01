@@ -7,8 +7,8 @@
 //
 // Sources: IARU Region 1 HF band plan 2020 (image, QRP, digital voice, emergency, beacons),
 // sigidwiki.com (WSPR, JS8) and the usual WSJT-X dial frequencies (FT8, FT4);
-// VarAC: published calling frequency list (17 m: some lists say 18107); Olivia: the 8/250
-// calling frequencies for Region 1 from the 2023 Olivia QSO party (amateurradio.com) and Wikipedia.
+// VarAC: published calling frequency list (17 m: some lists say 18107); Olivia: the
+// suggested calling frequencies of oliviadigitalmode.org (July 2023) without Region 2 and 10142.5 (16/1000).
 
 // Order = priority when there is no room for all labels. offset and width in kHz: where the
 // signals are, seen from the dial frequency (mirrored in LSB); width 0 = a single frequency.
@@ -31,6 +31,8 @@ const FREQ_MARKERS = [
   // 8/250, 250 Hz wide around 1500 Hz audio
   { label: 'OLIVIA', name: 'Olivia 8/250, calling frequency', digital: true, mode: 'usb', offset: 1.375, width: 0.25, color: '#a0e070',
     khz: [1837.5, 3581.5, 7038.5, 7071.5, 10141.5, 14071.5, 18097.5, 21071.5, 24921.5, 28121.5] },
+  { label: 'OLIVIA', name: 'Olivia 32/1000, calling frequency', digital: true, mode: 'usb', offset: 1, width: 1, color: '#a0e070',
+    khz: [14106] },
   { label: 'NCDXF', name: 'NCDXF/IARU beacons', mode: 'cwu', width: 0, color: '#60ff90',
     khz: [14100, 18110, 21150, 24930, 28200] },
   { label: 'CW QRP', name: 'CW QRP (low power)', mode: 'cwu', width: 0, color: '#40e0e0',

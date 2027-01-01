@@ -97,6 +97,9 @@ function setSolPill(label, value, cssClass) {
   // HB9VQQ: CW decoder window, shown in CWU and CWL (Options)
   window._cwPanel = new CwPanel();
 
+  // HB9VQQ: labels for FT8, SSTV, WSPR ... (Options)
+  const freqMarkers = new FreqMarkers(spectrum);
+
   // Span/centre change polling — spectrum.js fires no events; poll at 500 ms
   let lastStart = null, lastSpan = null;
   setInterval(() => {
@@ -251,6 +254,17 @@ spectrum.canvas.addEventListener('click', e => {
     const rect   = spectrum.canvas.getBoundingClientRect();
     const x      = e.clientX - rect.left;
     const y      = e.clientY - rect.top;
+    const marker = freqMarkers.atPoint(x, y);
+    if (marker && !spectrum.cursor_active) {
+      const hz = marker.dial * 1000;
+      document.getElementById('freq').value = marker.dial.toFixed(3);
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + marker.dial.toFixed(3));
+      spectrum.setFrequency(hz);
+      noteModeSegment(hz);
+      if (document.getElementById('mode').value !== marker.mode) setMode(marker.mode);
+      else saveSettings();
+      return;
+    }
     const spot   = dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y);
     if (spot) {   // spectrum.js has already tuned to the clicked frequency
       const hz = spot.frequency * 1000;

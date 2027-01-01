@@ -64,7 +64,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
     this._restorePosition();
   }
 
-  // Newest spot per DXpedition, band and mode, with the filters of the DX strip
+  // Newest spot per DXpedition, band and mode, with the filters of the DX strip; newest first
   _spots() {
     const { dxpeditions, spotterRegion, maxAge, _spots } = this._cluster;
     const mode = this._overlay.modeFilter, cutoff = Date.now() - maxAge * 60000, newest = new Map();
@@ -77,7 +77,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
       if (!newest.has(key) || time > Date.parse(newest.get(key).time)) newest.set(key, s);
     }
     return [...newest.values()].sort((a, b) =>
-      a.dx_call.localeCompare(b.dx_call) || a.frequency - b.frequency);
+      Date.parse(b.time) - Date.parse(a.time) || a.dx_call.localeCompare(b.dx_call) || a.frequency - b.frequency);
   }
 
   update() {

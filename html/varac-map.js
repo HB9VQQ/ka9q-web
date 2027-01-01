@@ -9,8 +9,8 @@ window.VaracMap = class VaracMap {
                    [-Infinity, '#ff8a5c', 'below -10 dB']];
   static NO_SNR = '#8fa6bb';
 
-  constructor(el, onPick) {
-    this._el = el; this._onPick = onPick; this._points = []; this._shown = '';
+  constructor(el, onPick, isTuned) {
+    this._el = el; this._onPick = onPick; this._isTuned = isTuned; this._points = []; this._shown = '';
     el.innerHTML = `
       <div class="vmap-view"><svg class="vmap-land"><path/><path/></svg>
         <svg class="vmap-dots" viewBox="0 0 ${VaracMap.W} ${VaracMap.H}"></svg></div>
@@ -63,7 +63,7 @@ window.VaracMap = class VaracMap {
     for (const p of points) {
       p.min = Math.max(0, Math.round((now - p.s.time) / 60));
       p.title = [p.call, p.loc, p.snr == null ? '' : (p.snr > 0 ? '+' : '') + p.snr + ' dB', p.min + ' min ago', p.info]
-        .filter(Boolean).join(', ') + '. Click to tune';
+        .filter(Boolean).join(', ') + (this._isTuned(p.s) ? '' : '. Click to tune');
     }
     const { callsign: call, locator: loc } = typeof STATION_CONFIG === 'undefined' ? {} : STATION_CONFIG;
     const home = VaracMap.position(loc) ? [{ call, loc, title: `${call}, ${loc}, this receiver` }] : [];
@@ -101,6 +101,7 @@ window.VaracMap = class VaracMap {
                p.s ? svg('circle', { cx: x, cy: y, r: 4.5, fill: VaracMap._color(p.snr) })
                  : svg('path', { d: `M${x},${y - 7}l7,7-7,7-7-7z` }));
       if (!p.s) g.setAttribute('class', 'vmap-home');
+      else if (this._isTuned(p.s)) g.style.cursor = 'default';
       // The label goes right, left, above or below the dot; without room only the tooltip names the station
       const free = [[x + 8, y - 6], [x - 8 - w, y - 6], [x - w / 2, y - 19], [x - w / 2, y + 7]].find(([lx, ly]) =>
         lx >= 2 && lx + w <= W - 2 && ly >= 0 && ly + 12 <= H

@@ -23,7 +23,7 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     this._tbody = el.querySelector('tbody');
     el.querySelector('.vap-close').addEventListener('click', () => this.setOn(false));
     this._mapEl = el.querySelector('.vmap');
-    this._map = new VaracMap(this._mapEl, s => this._tune(s));
+    this._map = new VaracMap(this._mapEl, s => this._tune(s), s => this._isTuned(s));
     this._mapBtn = el.querySelector('.vap-map');
     this._mapBtn.addEventListener('click', () => this._showMap(this._mapEl.hidden));
     this._showMap(localStorage.getItem('varac_map') === '1');
@@ -109,7 +109,7 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     const cells = rows.map(s => [s.call, s.kind, s.loc, (s.info || '').replaceAll(',', ''),
                                  String(s.khz + (s.hz || 0) / 1000),
                                  s.snr == null ? '' : (s.snr > 0 ? '+' : '') + s.snr + ' dB',
-                                 Math.max(0, Math.round((now - s.time) / 60)) + ' min', s.hz, s.text]);
+                                 Math.max(0, Math.round((now - s.time) / 60)) + ' min', s.hz, s.text, this._isTuned(s)]);
     const note = !live ? 'Decoder not running on this receiver'
       : !d.listening.length ? 'Decoder gets no audio'
       : !heard.length ? 'Not decoded on this band, only on ' + d.listening.join(', ') + ' kHz'
@@ -124,14 +124,16 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
       tr.dataset.i = i;
       tr.title = (row[7] ? `Listens ${Math.abs(row[7])} Hz ${row[7] > 0 ? 'above' : 'below'} the calling frequency. ` : '')
                  + (/email|AI|BBS/.test(row[3]) ? 'Offers ' + row[3].replace('EmComm ', '').replaceAll(' ', ', ') + '. ' : '')
-                 + 'Click to tune';
+                 + (row[9] ? '' : 'Click to tune');
       row.slice(0, 7).forEach(text => tr.appendChild(document.createElement('td')).textContent = text);
       if (row[1] === 'CQ') tr.className = 'vap-cq';
+      if (row[9]) tr.style.cursor = 'default';
       if (row[3].includes('EmComm')) tr.cells[3].className = 'vap-em';
       if (!row[8]) return tr;
       const msg = document.createElement('tr');                // a message to all, on its own line
       msg.dataset.i = i;
       msg.title = tr.title;
+      msg.style.cursor = tr.style.cursor;
       tr.className = msg.className = 'vap-msg';
       const td = msg.appendChild(document.createElement('td'));
       td.colSpan = 7;
@@ -143,14 +145,19 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
     if (this._fit) this._fitHeight();
   }
 
+  // A click would change nothing: the page is already set to this station (the usual case for beacons)
+  _isTuned(s) {
+    return DigitalTune._hz === s.khz * 1000 + (s.hz || 0);
+  }
+
   // Same steps as in onair-panel.js
   _tune(s) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (this._isTuned(s) && document.getElementById('mode').value === 'usb') return;
     const hz = s.khz * 1000 + (s.hz || 0);
     document.getElementById('freq').value = (hz / 1000).toFixed(3);
-    setFrequencyW(false);
+    setFrequencyW(false, 'usb');
     DigitalTune.set(hz);
-    setMode('usb');
     noteLabelMode(hz, 'usb');
   }
 };

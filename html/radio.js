@@ -932,7 +932,8 @@
 
     // ...existing code...
 
-    function setFrequencyW(waitToAutoscale = true)
+    // HB9VQQ: with a mode, that one instead of the mode by band plan (setting both moved the filter back and forth)
+    function setFrequencyW(waitToAutoscale = true, mode = null)
     {
         var asCount = 0;
         // need to see how far away we'll move in frequency to set the waitToAutoscale value wdr
@@ -959,15 +960,16 @@
         //band.value=document.getElementById('msg').value;
         spectrum.setFrequency(f);
         spectrum.checkFrequencyAndClearOverlays(f);
-        setModeBasedOnFrequencyIfAllowed(f);
+        if (!mode) setModeBasedOnFrequencyIfAllowed(f);
         // ── HB9VQQ BEGIN: sync band selector when frequency typed manually ──
-        syncBandSelector(f);
+        syncBandSelector(f, !mode);
+        if (mode && document.getElementById('mode').value !== mode) setMode(mode);
         noteModeSegment(f);
         // ── HB9VQQ END: sync band selector ──
         // ── HB9VQQ BEGIN: re-center spectrum view on frequency change ──
-        // Always update the JS center so the display aligns before the first
-        // server packet arrives — regardless of how far the frequency moved.
-        spectrum.setCenterHz(f);
+        // Only if it leaves the view, like the server (check_frequency in ka9q-web.c). Otherwise
+        // the next packet brings the old center back and the view jumps there and back.
+        if (Math.abs(f - spectrum.centerHz) > spectrum.spanHz / 2) spectrum.setCenterHz(f);
         // ── HB9VQQ END: re-center spectrum view ──
         autoAutoscale(asCount,waitToAutoscale);      
         saveSettings();
@@ -1008,7 +1010,7 @@
             { label: "11M",  lo: 25600000, hi: 26100000 }
         ]
     };
-    function syncBandSelector(freqHz) {
+    function syncBandSelector(freqHz, withMode = true) {
         const bandEl = document.getElementById('band');
         const catEl  = document.getElementById('band_category');
         if (!bandEl || !catEl) return;
@@ -1026,7 +1028,9 @@
                         catEl.dispatchEvent(new Event('change'));
                     }
                     // Set correct mode unconditionally (bypass switchModesByFrequency guard)
-                    if (trycat === 'broadcast') {
+                    if (!withMode) {
+                        // the caller sets its own mode
+                    } else if (trycat === 'broadcast') {
                         setMode('am');
                     } else {
                         // Amateur: by band plan, else LSB below 10 MHz, USB at/above 10 MHz

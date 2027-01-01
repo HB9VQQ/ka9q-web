@@ -252,6 +252,13 @@ function setSolPill(label, value, cssClass) {
       _tuneDragged = true;
   });
   // ── HB9VQQ BEGIN: click-to-tune: DX spot click tunes radio ──
+// A label or spot under the mouse: the mouseup in spectrum.js leaves the tuning to the click below. Tuning
+// to the clicked place first made the bar jump there and back.
+spectrum.clickTarget = e => {
+    if (_tuneDragged) return false;
+    const rect = spectrum.canvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+    return !!(freqMarkers.atPoint(x, y) || dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y));
+};
 spectrum.canvas.addEventListener('click', e => {
     if (_tuneDragged) return;
     const rect   = spectrum.canvas.getBoundingClientRect();
@@ -271,7 +278,7 @@ spectrum.canvas.addEventListener('click', e => {
       return;
     }
     const spot   = dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y);
-    if (spot) {   // spectrum.js has already tuned to the clicked frequency
+    if (spot) {
       const hz = spot.frequency * 1000;
       document.getElementById('freq').value = (hz / 1000).toFixed(3);
       if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + (hz / 1000).toFixed(3)); // HB9VQQ: not while reconnecting

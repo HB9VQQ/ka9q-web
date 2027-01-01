@@ -1,6 +1,6 @@
 // digital-tune.js — HB9VQQ fork
 // After a click on a digital label in the spectrum (FT8, VarAC, SSTV ..., freq-markers.js) or on a
-// row of the VarAC window, NR, EQ, Notch and RMNoise are not used: they change the tones, which
+// row of the VarAC window, NR, EQ, Notch, RMNoise and Compress are not used: they change the tones, which
 // matters to visitors who feed the sound into a decoder of their own. The on/off choices stay as
 // they are and apply again as soon as another frequency is tuned.
 

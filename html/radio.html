@@ -179,7 +179,9 @@ body::before {
 .vmap-land path { fill:#1b2a3c }
 .vmap-land path + path { fill:none; stroke:#3b5068; stroke-width:0.6px; vector-effect:non-scaling-stroke }
 .vmap-dots g { cursor:pointer }
-.vmap-dots circle { stroke:#081018 }
+.vmap-dots circle, .vmap-dots path { stroke:#081018 }
+.vmap-dots .vmap-home { cursor:default }
+.vmap-home path, .vmap-dots .vmap-home text { fill:var(--teal) }
 .vmap-dots .vmap-hit { fill:transparent; stroke:none }
 .vmap-dots text { font:11px var(--f-mono); fill:var(--txt-hi); stroke:#081018; stroke-width:3px; paint-order:stroke }
 .vmap-legend { display:flex; gap:14px; padding:5px 8px; border-bottom:1px solid var(--rule); color:var(--txt-dim); font-size:10px }

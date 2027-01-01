@@ -1,6 +1,6 @@
 // varac-map.js — HB9VQQ fork
-// Map for the VarAC window (varac-panel.js): the heard stations with a known locator, coloured by SNR. The view
-// fits the stations. world-map.json holds land and borders (Natural Earth, public domain) as SVG paths in Mercator
+// Map for the VarAC window (varac-panel.js): the heard stations with a known locator, coloured by SNR, and the
+// receiver (callsign and locator from station-config.js). The view fits all of them. world-map.json holds land and borders (Natural Earth, public domain) as SVG paths in Mercator
 // units, 20 per degree of longitude, and is loaded when the map is opened for the first time.
 
 window.VaracMap = class VaracMap {
@@ -19,7 +19,7 @@ window.VaracMap = class VaracMap {
     this._legend = el.querySelector('.vmap-legend');
     this._dots.addEventListener('click', e => {
       const p = this._points[e.target.closest('g')?.dataset.i];
-      if (p) this._onPick(p.s);
+      if (p?.s) this._onPick(p.s);
     });
   }
 
@@ -65,11 +65,13 @@ window.VaracMap = class VaracMap {
       p.title = [p.call, p.loc, p.snr == null ? '' : (p.snr > 0 ? '+' : '') + p.snr + ' dB', p.min + ' min ago', p.info]
         .filter(Boolean).join(', ') + '. Click to tune';
     }
-    this._points = points;
+    const { callsign: call, locator: loc } = typeof STATION_CONFIG === 'undefined' ? {} : STATION_CONFIG;
+    const home = VaracMap.position(loc) ? [{ call, loc, title: `${call}, ${loc}, this receiver` }] : [];
+    this._points = [...home, ...points];
     const shown = JSON.stringify([points.map(p => [p.title, p.loc]), stations.size]);
     if (shown === this._shown) return;
     this._shown = shown;
-    this._place(points);
+    this._place(this._points);
     this._drawLegend(points, stations.size - points.length);
   }
 
@@ -96,7 +98,9 @@ window.VaracMap = class VaracMap {
       const [x, y] = dots[i], w = p.call.length * 6.7, g = svg('g', { 'data-i': i });
       g.appendChild(svg('title')).textContent = p.title;
       g.append(svg('circle', { cx: x, cy: y, r: 10, class: 'vmap-hit' }),
-               svg('circle', { cx: x, cy: y, r: 4.5, fill: VaracMap._color(p.snr) }));
+               p.s ? svg('circle', { cx: x, cy: y, r: 4.5, fill: VaracMap._color(p.snr) })
+                 : svg('path', { d: `M${x},${y - 7}l7,7-7,7-7-7z` }));
+      if (!p.s) g.setAttribute('class', 'vmap-home');
       // The label goes right, left, above or below the dot; without room only the tooltip names the station
       const free = [[x + 8, y - 6], [x - 8 - w, y - 6], [x - w / 2, y - 19], [x - w / 2, y + 7]].find(([lx, ly]) =>
         lx >= 2 && lx + w <= W - 2 && ly >= 0 && ly + 12 <= H

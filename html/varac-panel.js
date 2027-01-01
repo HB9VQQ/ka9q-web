@@ -153,11 +153,11 @@ window.VaracPanel = class VaracPanel extends FloatingWindow {
   // Same steps as in onair-panel.js
   _tune(s) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (this._isTuned(s) && document.getElementById('mode').value === 'usb') return;
     const hz = s.khz * 1000 + (s.hz || 0);
     document.getElementById('freq').value = (hz / 1000).toFixed(3);
-    setFrequencyW(false);
+    setFrequencyW(false, 'usb');
     DigitalTune.set(hz);
-    setMode('usb');
     noteLabelMode(hz, 'usb');
   }
 };

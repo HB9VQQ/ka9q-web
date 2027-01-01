@@ -121,8 +121,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
   _tune(spot) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     document.getElementById('freq').value = spot.frequency.toFixed(3);
-    setFrequencyW(false);                          // sets the mode by band plan
-    if (spot.mode === 'CW') setMode('cwu');
-    else if (/^(FT[48]|DIGI)$/.test(spot.mode)) setMode('usb');
+    const mode = spot.mode === 'CW' ? 'cwu' : /^(FT[48]|DIGI)$/.test(spot.mode) ? 'usb' : null;
+    setFrequencyW(false, mode);                    // without a mode: by band plan
   }
 };

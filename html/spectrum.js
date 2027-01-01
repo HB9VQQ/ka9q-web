@@ -338,7 +338,7 @@ function Spectrum(id, options) {
                     if (spectrum.bin_copy) {
                         spectrum.drawSpectrumWaterfall(spectrum.bin_copy, false);
                     }
-                } else {
+                } else if (!spectrum.clickTarget?.(e)) { // HB9VQQ: a label or spot sets its own frequency (hb9vqq-init.js)
                     document.getElementById("freq").value = snapped_khz.toFixed(3);
                     ws.send("F:" + snapped_khz.toFixed(3));
                     spectrum.frequency = snapped_khz * 1000;

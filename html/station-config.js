@@ -9,7 +9,7 @@ const STATION_CONFIG = {
 
     // ── Station identity ──────────────────────────────────────────────────────
     callsign:    'HB9VQQ',
-    locator:     'JN47',
+    locator:     'JN47KH',
     siteUrl:     'rx888.hb9vqq.ch',
 
     // ── External services ─────────────────────────────────────────────────────

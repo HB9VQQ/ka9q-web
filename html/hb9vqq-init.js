@@ -263,7 +263,8 @@ spectrum.canvas.addEventListener('click', e => {
       document.getElementById('freq').value = marker.dial.toFixed(3);
       if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + marker.dial.toFixed(3));
       spectrum.setFrequency(hz);
-      noteModeSegment(hz);
+      noteLabelMode(hz, marker.mode);
+      if (marker.digital) DigitalTune.set(hz);   // no NR, EQ, Notch and RMNoise
       if (document.getElementById('mode').value !== marker.mode) setMode(marker.mode);
       else saveSettings();
       if (marker.label === 'VarAC') varacPanel.setOn(true);

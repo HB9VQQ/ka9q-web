@@ -146,7 +146,7 @@ class AutoNotch {
     _tick() {
         if (this.ctx.state !== 'running') return;
         const modeEl = document.getElementById('mode');
-        if (modeEl && NOTCH_SKIP_MODES.has((modeEl.value || '').toLowerCase())) {
+        if (DigitalTune.active || (modeEl && NOTCH_SKIP_MODES.has((modeEl.value || '').toLowerCase()))) {
             if (this._detector.tracks.length) this.reset();
             return;
         }

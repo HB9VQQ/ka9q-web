@@ -1509,7 +1509,9 @@ function rmNoise_isModeSupported(mode) {
  * - Unsupported modes (AM/FM/NFM/…):    disable button + checkbox, disconnect if active
  */
 async function rmNoise_updateModeSupport(mode) {
-    const supported = rmNoise_isModeSupported(mode);
+    const digital   = DigitalTune.active;                  // HB9VQQ: see digital-tune.js
+    const supported = rmNoise_isModeSupported(mode) && !digital;
+    const reason    = digital ? 'digital frequency' : 'unsupported mode';
     rmNoise.modeOk  = supported;
 
     const btn     = document.getElementById('rmn-quick-toggle');
@@ -1554,13 +1556,13 @@ async function rmNoise_updateModeSupport(mode) {
         // Enable bypass if currently active — keeps connection alive so switching
         // back to SSB/CW resumes instantly without needing to reconnect.
         if ((rmNoise.enabled || rmNoise.ready) && !rmNoise.bypass) {
-            rmNoise_log(`Mode changed to ${mode.toUpperCase()} — RMNoise bypassed (unsupported mode)`);
+            rmNoise_log(`Mode changed to ${mode.toUpperCase()} — RMNoise bypassed (${reason})`);
             rmNoise.bypass = true;
             rmNoise.modeBypass = true;
             if (rmNoise.workletNode) {
                 rmNoise.workletNode.port.postMessage({ type: 'bypass', value: true });
             }
-            rmNoise_setStatus('Bypassed (unsupported mode)', 'grey');
+            rmNoise_setStatus(`Bypassed (${reason})`, 'grey');
             // Don't disable the RMN button — just set it grey.
             // Chrome ignores backgroundColor on disabled buttons, so we keep it
             // enabled but styled grey to show bypassed state.
@@ -1583,7 +1585,8 @@ async function rmNoise_updateModeSupport(mode) {
             // Not active — just disable the button
             if (btn) {
                 btn.disabled = true;
-                btn.title    = 'RMNoise is only available in USB / LSB / CWU / CWL modes';
+                btn.title    = digital ? 'RMNoise is not used on this digital frequency'
+                                        : 'RMNoise is only available in USB / LSB / CWU / CWL modes';
                 btn.style.opacity = '0.4';
                 btn.style.cursor  = 'not-allowed';
             }

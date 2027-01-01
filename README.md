@@ -46,7 +46,7 @@
 * Frequency input Enter-to-tune support
 * Resizable spectrum/waterfall with live DX overlay tracking
 * Analog S-meter floating panel (draggable, analog/digital modes)
-* Audio recording, pan control, passband drag
+* Audio recording, pan control, passband drag (middle: tune, edge: filter narrower or wider)
 * **Same filter width on both sides in AM and SAM** — changing one edge changes the other, too (one sideband only: SAM, see below)
 * **Filter edge save/restore** — low/high filter values persisted across reloads
 

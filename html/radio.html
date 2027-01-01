@@ -165,16 +165,18 @@ body::before {
 .oap-empty, .oap-filter { padding:5px 8px; color:var(--txt-dim); font-size:10px }
 .oap-filter:empty { display:none }
 #varac-panel {
-  position:fixed; z-index:200; top:310px; right:410px; width:382px;
+  position:fixed; z-index:200; top:310px; right:410px; width:526px;
   background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
   box-shadow:0 4px 24px rgba(0,0,0,0.7); user-select:none; color:var(--txt); font:12px/1.4 var(--f-mono);
 }
 #varac-panel .oap-hdr { color:#ffd060 }
 #varac-panel td:nth-child(2) { width:58px }
 #varac-panel td:nth-child(3) { width:60px; text-align:left }
-#varac-panel td:nth-child(4) { width:50px; text-align:right }
-#varac-panel td:nth-child(5) { width:58px; padding-right:4px; color:inherit }
-#varac-panel td:nth-child(6) { width:58px; padding-right:8px; text-align:right; color:var(--txt-dim) }
+#varac-panel td:nth-child(4) { width:auto; text-align:left; font-size:10px; color:var(--txt-dim) }
+#varac-panel td.vap-em:nth-child(4) { color:#ff8080 }
+#varac-panel td:nth-child(5) { width:68px; padding-right:4px; text-align:right; color:inherit }
+#varac-panel td:nth-child(6) { width:56px; text-align:right }
+#varac-panel td:nth-child(7) { width:58px; padding-right:8px; text-align:right; color:var(--txt-dim) }
 #varac-panel .vap-cq td:nth-child(-n+2) { color:#ffd060 }
 #varac-panel .vap-msg td:nth-child(-n+2) { color:#7fd8ff }
 #varac-panel td[colspan] { white-space:normal; overflow-wrap:anywhere; font-weight:normal; user-select:text }

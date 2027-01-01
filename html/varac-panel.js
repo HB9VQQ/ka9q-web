@@ -1,6 +1,7 @@
 // varac-panel.js — HB9VQQ fork
 // Optional window with the VarAC stations of the last hour: beacons and CQ calls on the VarAC
-// calling frequencies. Switched on and off under Options, off by default, hidden while the band
+// calling frequencies. Switched on and off under Options, off by default, also opened by a click
+// on the VarAC label in the spectrum (hb9vqq-init.js), hidden while the band
 // category is Broadcast. varac-monitor.py on the server decodes them and writes varac.json.
 
 window.VaracPanel = class VaracPanel extends FloatingWindow {

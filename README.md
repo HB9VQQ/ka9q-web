@@ -144,7 +144,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 
 * Window with the decoded text, switched on and off with "RTTY Decoder Window" under Options, off by default. It works in any mode: both tones only have to be in the filter, e.g. in USB tuned 1.5 kHz below the signal
 * Nothing to set: it finds the tones, the direction and the variant by itself (45.45 and 75 baud with 170 Hz shift, 50 baud with 450 Hz shift as used by the German weather service DWD). With several signals in the filter it takes the strongest. Text starts after about 3 seconds of signal, including those seconds; the window stays empty on noise and Morse
-* On the frequencies of the beacon DK0WCY (10144 and 3579 kHz) the CW window listens for RTTY too and switches by itself, because the beacon sends its report in both
+* On the frequencies of the beacon DK0WCY (10144 and 3579 kHz) the CW window listens for RTTY too and switches by itself, because the beacon sends its report in both. A click on the DK0WCY label opens the window, leaving the frequency closes it again unless it was open before
 
 ### Olivia decoder (`olivia-panel.js`, `olivia-decoder-worker.js`)
 

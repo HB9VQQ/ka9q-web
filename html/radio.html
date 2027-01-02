@@ -585,6 +585,11 @@ input[type=range]::-webkit-slider-thumb {
    SMALLER SCREENS
 ─────────────────────────────────────────── */
 #more-btn { display:none }
+/* Not on the phone: the groups with sliders share the free width */
+@media (min-width:761px) {
+  .cg:has(input[type=range]) { flex:1 1 auto }
+  #ctrl-strip input[type=range] { flex:1 1 auto; max-width:260px }
+}
 /* Laptop: narrower gaps and sliders, so that the last group (Options ...) still fits */
 @media (max-width:1600px) {
   :root { --fs-lbl:10px }

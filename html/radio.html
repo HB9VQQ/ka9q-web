@@ -130,10 +130,10 @@ body::before {
 #wf-wrap {
   position:relative; background:#000;
   border-bottom:none; overflow:hidden;
-  flex-shrink:0;
-  /* initial height set by JS */
-  height:420px;
+  /* all the room the strips leave; a height set with the handle below is kept (hb9vqq-ui.js) */
+  flex:1 1 0; min-height:80px;
 }
+#waterfall { touch-action:none }   /* swipe and pinch: hb9vqq-init.js */
 #wf-wrap canvas { position:absolute; top:0; left:0; width:100%; height:100% }
 #dx-overlay { pointer-events:none; z-index:3 }
 #onair-info {
@@ -262,7 +262,7 @@ body::before {
 ─────────────────────────────────────────── */
 #freq-strip {
   background:var(--ink2); border-bottom:1px solid var(--rule);
-  display:flex; align-items:center; padding:0 10px; gap:0; overflow:hidden;
+  display:flex; align-items:center; padding:0 10px; gap:0; overflow:hidden; flex-shrink:0;
 }
 
 /* Main freq display */
@@ -290,7 +290,7 @@ body::before {
   border-right:1px solid var(--rule); flex-shrink:0;
 }
 .nbtn {
-  background:var(--ink3); border:1px solid var(--rule2); color:var(--txt);
+  background:var(--ink3); border:1px solid var(--rule2); color:var(--txt); touch-action:manipulation; user-select:none; -webkit-user-select:none;
   font-family:var(--f-mono); font-size:11px; padding:3px 8px;
   border-radius:2px; cursor:pointer; line-height:1; transition:all .1s;
 }
@@ -536,6 +536,78 @@ input[type=range]::-webkit-slider-thumb {
 #dialogOverlay.open { display:block; }
   @keyframes rec-flash { 0%,100%{opacity:1} 50%{opacity:0.2} }
   .recording { animation: rec-flash 1s ease-in-out infinite; color:#ff4444 !important; border-color:#ff4444 !important; }
+/* ───────────────────────────────────────────
+   SMALLER SCREENS
+─────────────────────────────────────────── */
+#more-btn { display:none }
+/* Laptop: narrower gaps and sliders, so that the last group (Options ...) still fits */
+@media (max-width:1560px) {
+  .cg { padding:6px 8px }
+  .fs { padding:0 8px }
+  #ctrl-strip .crow { gap:4px }
+  #ctrl-strip input[type=range] { width:52px !important }
+  #ctrl-strip .cbtn { padding-left:5px !important; padding-right:5px !important }
+  #ctrl-strip #audio_button { min-width:84px !important }
+}
+/* Still narrower: the frequency strip scrolls sideways like the one below it */
+@media (max-width:1300px) {
+  #freq-strip { overflow-x:auto }
+  .cg { padding:6px 5px }
+  #ctrl-strip input[type=range] { width:44px !important }
+}
+/* Phone held sideways */
+@media (max-height:480px) { #hdr, #stat-bar, #smeter-float, #s-meter-option { display:none !important } }
+/* Phone: large controls in rows; what is used less often is shown by the More button (#app.more) */
+@media (max-width:760px) and (orientation:portrait) {
+  #app { height:100dvh }
+  #hdr { padding:4px 10px; white-space:nowrap }
+  .solar-row, #stat-bar, #wf-resizer, #smeter-float, #s-meter-option, .smeter-section > :not(#pwr_data):not(#s_data) { display:none !important }
+  #wf-wrap { flex:1 1 0 !important; height:auto !important; min-height:120px }
+
+  #freq-strip { flex-wrap:wrap; padding:8px 10px; gap:8px; overflow:visible }
+  .freq-block, .nudge-group, .fs, .smeter-section { border:none; padding:0 }
+  #freq { font-size:34px; width:180px }
+  .smeter-section { flex-direction:column; align-items:flex-end; gap:0 }
+  .smeter-section span { min-width:0 !important; font-size:13px !important }
+  #pwr_data { color:var(--txt) !important }
+  #pwr_data:not(:empty)::after { content:' dBm' }
+  .nudge-group { order:1; width:100%; gap:6px }
+  .nbtn { flex:1; height:42px; font-size:16px }
+  .nbtn.set-btn { flex:1.6 }
+  .fs { order:2; flex:1 1 20%; min-width:0; flex-wrap:wrap; gap:4px; align-content:flex-start }
+  .fs .lbl { width:100%; font-size:11px; color:var(--txt) }
+  .fs .sel { flex:1; min-width:0; height:40px; font-size:16px }
+  .fs-band { flex:2 1 44% }
+  #sam-controls { order:3; flex-basis:100% }
+  .fs-band > span:not(.lbl) { display:none }
+  .fs-filter { order:3; flex:1 1 100% }
+  .fs-filter .num-inp { flex:1; height:40px; font-size:16px }
+  .fs-filter .cbtn { height:40px; font-size:14px; flex:1 }
+  #app:not(.more) .phone-more { display:none !important }
+
+  #ctrl-strip { flex-wrap:wrap; padding:8px 10px; gap:10px; flex-shrink:1; min-height:120px; overflow:hidden auto }
+  .cg { order:2; flex:1 1 100%; min-width:0; gap:8px; padding:0; border:none }
+  .cg-audio { order:0 }
+  .cg-tools { order:1; flex-direction:row; gap:6px }
+  .cg-tools > .crow { display:contents }
+  .cg-audio > .cg-title, .cg-tools > .cg-title, #compass-btn, #fullscreen-btn { display:none }
+  .cg-title, .cg .lbl { font-size:11px; color:var(--txt) }
+  #ctrl-strip .crow { gap:6px }
+  #ctrl-strip .cbtn { height:40px; flex:1; font-size:14px }
+  #ctrl-strip .num-inp, #ctrl-strip .sel { height:40px; flex:1; min-width:0; font-size:16px !important }
+  #ctrl-strip .crow > span { font-size:12px !important; color:var(--txt) !important; width:auto !important; min-width:34px }
+  #ctrl-strip input[type=range] { width:auto !important; flex:1; min-width:0; height:6px }
+  #ctrl-strip input[type=range]::-webkit-slider-thumb { width:24px; height:24px }
+  #ctrl-strip input[type=range]::-moz-range-thumb { width:24px; height:24px }
+  #ctrl-strip .ck { font-size:14px; min-height:32px }
+  #ctrl-strip .ck input { width:20px; height:20px }
+  #more-btn { display:block }
+
+  #dx-strip { padding:6px 0 }
+  #dx-strip .sel { height:36px; font-size:16px !important }
+  .dx-toggle { height:36px; font-size:12px }
+  #dx-status { display:none }
+}
 </style>
 </head>
 <body>
@@ -574,12 +646,12 @@ input[type=range]::-webkit-slider-thumb {
     <span class="freq-unit">kHz</span>
   </div>
 
-  <div class="nudge-group">
-    <button class="nbtn" onmousedown="startDecrement(10)" onmouseup="stopDecrement()" onmouseout="stopDecrement()" title="−10×step">«</button>
-    <button class="nbtn" onmousedown="startDecrement()" onmouseup="stopDecrement()" onmouseout="stopDecrement()" title="−step">−</button>
+  <div class="nudge-group" oncontextmenu="return false">
+    <button class="nbtn" onpointerdown="startDecrement(10)" onpointerup="stopDecrement()" onpointerout="stopDecrement()" title="−10×step">«</button>
+    <button class="nbtn" onpointerdown="startDecrement()" onpointerup="stopDecrement()" onpointerout="stopDecrement()" title="−step">−</button>
     <button class="nbtn set-btn" onclick="setFrequencyW()" title="Tune to frequency">TUNE</button>
-    <button class="nbtn" onmousedown="startIncrement()" onmouseup="stopIncrement()" onmouseout="stopIncrement()" title="+step">+</button>
-    <button class="nbtn" onmousedown="startIncrement(10)" onmouseup="stopIncrement()" onmouseout="stopIncrement()" title="+10×step">»</button>
+    <button class="nbtn" onpointerdown="startIncrement()" onpointerup="stopIncrement()" onpointerout="stopIncrement()" title="+step">+</button>
+    <button class="nbtn" onpointerdown="startIncrement(10)" onpointerup="stopIncrement()" onpointerout="stopIncrement()" title="+10×step">»</button>
   </div>
 
   <div class="fs">
@@ -598,7 +670,7 @@ input[type=range]::-webkit-slider-thumb {
     </select>
   </div>
 
-  <div class="fs">
+  <div class="fs fs-filter phone-more">
     <span class="lbl">Filter Hz</span>
     <input id="filterLowInput"  type="number" class="num-inp" step="100" value="-1500" title="Filter low edge Hz" style="width:66px !important">
     <span style="color:var(--rule2);font-size:10px">↔</span>
@@ -606,7 +678,7 @@ input[type=range]::-webkit-slider-thumb {
     <button id="edge_button" class="cbtn" onclick="sendFilterEdges()" style="padding:2px 6px;margin-left:2px" title="Send filter edges">Edge</button>
   </div>
 
-  <div class="fs">
+  <div class="fs fs-band">
     <span class="lbl">Band</span>
     <select id="band_category" class="sel" title="Band category"><option value="amateur">Amateur</option><option value="broadcast">Broadcast</option><option value="utility">Utility</option></select>
     <span style="color:var(--rule2);font-size:9px">›</span>
@@ -651,7 +723,7 @@ input[type=range]::-webkit-slider-thumb {
 <!-- ════════════════════════════ CONTROLS STRIP ════════════════════════════ -->
 <div id="ctrl-strip">
 
-  <div class="cg">
+  <div class="cg phone-more">
     <div class="cg-title">Spectrum</div>
     <div class="crow">
       <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:28px">Ceil</span>
@@ -667,7 +739,7 @@ input[type=range]::-webkit-slider-thumb {
     </div>
   </div>
 
-  <div class="cg">
+  <div class="cg phone-more">
     <div class="cg-title">Waterfall</div>
     <div class="crow">
       <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:22px">Ceil</span>
@@ -681,7 +753,7 @@ input[type=range]::-webkit-slider-thumb {
     </div>
   </div>
 
-  <div class="cg">
+  <div class="cg phone-more">
     <div class="cg-title">View / Zoom</div>
     <div class="crow">
       <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:26px">Zoom</span>
@@ -699,7 +771,7 @@ input[type=range]::-webkit-slider-thumb {
     </div>
   </div>
 
-  <div class="cg">
+  <div class="cg phone-more">
     <div class="cg-title">Display</div>
     <div class="crow" style="gap:8px">
       <label class="ck"><input type="checkbox" id="check_live" checked>Live</label>
@@ -724,7 +796,7 @@ input[type=range]::-webkit-slider-thumb {
     </div>
   </div>
 
-  <div class="cg">
+  <div class="cg phone-more">
     <div class="cg-title">FFT</div>
     <div class="crow">
       <button class="cbtn on" id="pause" onclick="spectrum.togglePaused()" style="color:#00d4c8;border:1px solid #00d4c8">⏸ Pause</button>
@@ -739,7 +811,7 @@ input[type=range]::-webkit-slider-thumb {
     </div>
   </div>
 
-  <div class="cg">
+  <div class="cg cg-audio">
     <div class="cg-title">Audio</div>
     <div class="crow">
       <button class="cbtn go" id="audio_button" value="START" onclick="audio_start_stop()" style="min-width:110px;color:#c084fc;border:1px solid #c084fc">▶ Start Audio</button>
@@ -753,12 +825,12 @@ input[type=range]::-webkit-slider-thumb {
       <span class="lbl">Vol</span>
       <input type="range" id="volume_control" min="0" max="1" step="0.01" value="1.0"
              style="width:70px" oninput="setPlayerVolume(this.value)" title="Volume">
-      <span class="lbl" style="margin-left:4px">Pan</span>
-      <input type="range" id="panner_control" min="-1" max="1" step="0.1" value="0"
+      <span class="lbl phone-more" style="margin-left:4px">Pan</span>
+      <input type="range" id="panner_control" class="phone-more" min="-1" max="1" step="0.1" value="0"
              style="width:50px;margin-right:0"
              oninput="setPanner(this.value)" title="Audio pan L/R">
     </div>
-    <div class="crow">
+    <div class="crow phone-more">
       <!-- ── HB9VQQ BEGIN: compressor button ── -->
       <button id="compress-btn" class="cbtn" title="Dynamic range compression — levels weak and strong signals"
               onclick="toggleCompressor()" style="padding:3px 8px">&#128266; Compress</button>
@@ -774,7 +846,7 @@ input[type=range]::-webkit-slider-thumb {
     </div>
   </div>
 
-  <div class="cg">
+  <div class="cg cg-tools">
     <div class="cg-title">Tools</div>
     <div class="crow">
       <button class="cbtn purple" id="OptionsButton" title="Additional options">⚙ Options</button>
@@ -789,8 +861,9 @@ input[type=range]::-webkit-slider-thumb {
     </div>
     <div class="crow" style="gap:5px">
       <button class="cbtn" onclick="document.getElementById('help-modal').style.display='flex'" title="Help" style="padding:3px 8px">? Help</button>
-      <button class="cbtn" style="padding:3px 7px" title="Toggle fullscreen (or press F)"
+      <button class="cbtn" id="fullscreen-btn" style="padding:3px 7px" title="Toggle fullscreen (or press F)"
               onclick="togglePageFullscreen()">⛶</button>
+      <button class="cbtn" id="more-btn" onclick="this.textContent = document.getElementById('app').classList.toggle('more') ? 'Less ▴' : 'More ▾'">More ▾</button>
     </div>
   </div>
 

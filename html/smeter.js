@@ -171,10 +171,10 @@ function createUpdateSMeter() {
             _smoothedSNR = (_smoothedSNR === null) ? _snrIn : _smoothedSNR * (1 - _SMOOTH) + _snrIn * _SMOOTH;
             const _dispSNR = (_smoothedSNR !== null && _smoothedSNR > 0) ? _smoothedSNR : -1;
             if (_dispSNR <= 0) {
-                document.getElementById('snr').textContent = `SNR: -\u221E dB`;
+                document.getElementById('snr').textContent = `-\u221E dB`;
                 document.getElementById('snr_data').textContent = `| SNR: -\u221E`;
             } else {
-                document.getElementById('snr').textContent = `SNR: ${_dispSNR.toFixed(0)} dB`;
+                document.getElementById('snr').textContent = `${_dispSNR.toFixed(0)} dB`;
                 document.getElementById('snr_data').textContent = `| SNR: ${_dispSNR.toFixed(0)}`;
             }
         }
@@ -219,10 +219,10 @@ function createUpdateSMeter() {
             _smoothedSNR = (_smoothedSNR === null) ? _snrIn : _smoothedSNR * (1 - _SMOOTH) + _snrIn * _SMOOTH;
             const _dispSNR2 = (_smoothedSNR !== null && _smoothedSNR > 0) ? _smoothedSNR : -1;
             if (_dispSNR2 <= 0) {
-                document.getElementById('snr').textContent = `SNR: -\u221E dB`;
+                document.getElementById('snr').textContent = `-\u221E dB`;
                 document.getElementById('snr_data').textContent = `| SNR: -\u221E`;
             } else {
-                document.getElementById('snr').textContent = `SNR: ${_dispSNR2.toFixed(0)} dB`;
+                document.getElementById('snr').textContent = `${_dispSNR2.toFixed(0)} dB`;
                 document.getElementById('snr_data').textContent = `| SNR: ${_dispSNR2.toFixed(0)}`;
             }
         }

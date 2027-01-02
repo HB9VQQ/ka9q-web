@@ -942,22 +942,22 @@ input[type=range]::-webkit-slider-thumb {
 
 <!-- ════════════════════════════ STATUS BAR ════════════════════════════ -->
 <div id="stat-bar">
-  <div class="si"><span class="si-lbl">RF Gain</span><span id="rf_gain"    class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Atten</span>  <span id="rf_attn"    class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">RF AGC</span> <span id="rf_agc"     class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Cal</span>    <span id="rf_cal"     class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">IF Pwr</span> <span id="if_power"   class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Bins</span>   <span id="bins"       class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Hz/bin</span> <span id="hz_per_bin" class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Noise</span>  <span id="noise_density" class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">SNR</span>    <span id="snr"        class="si-val hi">—</span></div>
-  <div class="si"><span class="si-lbl">ADC OVR</span><span id="adc_overs"  class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Last OVR</span><span id="adc_last_over" class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Uptime</span> <span id="uptime"     class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Blocks</span> <span id="blocks"     class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">SSRC</span>   <span id="ssrc"       class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">GPS</span>    <span id="gps_time"   class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Ver</span>    <span id="version"    class="si-val" style="color:var(--teal-txt)">—</span></div>
+  <div class="si" title="RF gain of the receiver"><span class="si-lbl">RF Gain</span><span id="rf_gain"    class="si-val">—</span></div>
+  <div class="si" title="RF attenuator"><span class="si-lbl">Atten</span>  <span id="rf_attn"    class="si-val">—</span></div>
+  <div class="si" title="Automatic RF gain"><span class="si-lbl">RF AGC</span> <span id="rf_agc"     class="si-val">—</span></div>
+  <div class="si" title="RF level calibration"><span class="si-lbl">Cal</span>    <span id="rf_cal"     class="si-val">—</span></div>
+  <div class="si" title="Level at the A/D converter, 0 dBFS is full scale"><span class="si-lbl">A/D</span> <span id="if_power"   class="si-val">—</span></div>
+  <div class="si" title="Points in the spectrum"><span class="si-lbl">Bins</span>   <span id="bins"       class="si-val">—</span></div>
+  <div class="si" title="Width of one point in the spectrum, zoom level"><span class="si-lbl">Hz/bin</span> <span id="hz_per_bin" class="si-val">—</span></div>
+  <div class="si" title="Noise density, and noise power in the filter bandwidth"><span class="si-lbl">Noise</span>  <span id="noise_density" class="si-val">—</span></div>
+  <div class="si" title="Signal to noise ratio"><span class="si-lbl">SNR</span>    <span id="snr"        class="si-val hi">—</span></div>
+  <div class="si" title="Overranges of the A/D converter"><span class="si-lbl">ADC OVR</span><span id="adc_overs"  class="si-val">—</span></div>
+  <div class="si" title="Time since the last overrange"><span class="si-lbl">Last OVR</span><span id="adc_last_over" class="si-val">—</span></div>
+  <div class="si" title="Running time of the receiver"><span class="si-lbl">Uptime</span> <span id="uptime"     class="si-val">—</span></div>
+  <div class="si" title="Blocks per poll"><span class="si-lbl">Blocks</span> <span id="blocks"     class="si-val">—</span></div>
+  <div class="si" title="Number of your channel on the receiver"><span class="si-lbl">SSRC</span>   <span id="ssrc"       class="si-val">—</span></div>
+  <div class="si" title="Receiver time, shown in your time zone"><span class="si-lbl">GPS</span>    <span id="gps_time"   class="si-val">—</span></div>
+  <div class="si" title="Version of ka9q-web"><span class="si-lbl">Ver</span>    <span id="version"    class="si-val" style="color:var(--teal-txt)">—</span></div>
   <div class="wwv-tail"><a href="https://www.hamqsl.com/solar.html" target="_blank" id="wwv_solar">WWV: SFI=141 A=7 K=1.67 · 2026-Mar-05 11:38z ↗</a></div>
 </div>
 

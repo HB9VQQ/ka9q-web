@@ -1718,20 +1718,21 @@ function update_stats() {
   // Update the signal bar meter and get the noise power, since it computes it
   var noisePower = updateSMeter(power,noise_density_audio,bw,spectrum.maxHold);
 
-  document.getElementById('gps_time').innerHTML = (new Date(t * 1000)).toTimeString();
+  // HB9VQQ: values only, the labels are in radio.html (status bar)
+  document.getElementById('gps_time').innerHTML = (new Date(t * 1000)).toTimeString().slice(0, 8);
   //document.getElementById('adc_samples').innerHTML = "ADC samples: " + (Number(input_samples) / 1e9).toFixed(3) + " G";
   document.getElementById('adc_samp_rate').innerHTML = "Fs in: " + (input_samprate / 1e6).toFixed(3) + " MHz";
-  document.getElementById('adc_overs').innerHTML = "Overranges: " + ad_over.toLocaleString();
+  document.getElementById('adc_overs').innerHTML = ad_over.toLocaleString();
   let seconds_since_over = Number(samples_since_over) / Number(input_samprate);
-  document.getElementById('adc_last_over').innerHTML = "Last overrange: " + formatUptimeDHMS(Number(seconds_since_over));
-  document.getElementById('uptime').innerHTML = "Uptime: " + formatUptimeDHMS(smp);
-  document.getElementById('rf_gain').innerHTML = "RF Gain: " + rf_gain.toFixed(1) + " dB";
-  document.getElementById('rf_attn').innerHTML = "RF Atten: " + rf_atten.toFixed(1) + " dB";
-  document.getElementById('rf_cal').innerHTML = "RF lev cal: " + rf_level_cal.toFixed(1) + " dB";
-  document.getElementById('rf_agc').innerHTML = (rf_agc==1 ? "RF AGC: enabled" : "RF AGC: disabled");
-  document.getElementById('if_power').innerHTML = "A/D: " + if_power.toFixed(1) + " dBFS";
-  document.getElementById('noise_density').innerHTML = `N<sub>0</sub>: ${noise_density_audio.toFixed(1)} dBmJ, Noise power at BW ${bw.toLocaleString()}: ${noisePower.toFixed(1)} dBm`;
-  document.getElementById('bins').textContent = `Bins: ${binCount.toLocaleString()}`;
+  document.getElementById('adc_last_over').innerHTML = formatUptimeDHMS(Number(seconds_since_over));
+  document.getElementById('uptime').innerHTML = formatUptimeDHMS(smp);
+  document.getElementById('rf_gain').innerHTML = rf_gain.toFixed(1) + " dB";
+  document.getElementById('rf_attn').innerHTML = rf_atten.toFixed(1) + " dB";
+  document.getElementById('rf_cal').innerHTML = rf_level_cal.toFixed(1) + " dB";
+  document.getElementById('rf_agc').innerHTML = (rf_agc==1 ? "on" : "off");
+  document.getElementById('if_power').innerHTML = if_power.toFixed(1) + " dBFS";
+  document.getElementById('noise_density').innerHTML = `${noise_density_audio.toFixed(1)} dBmJ, ${noisePower.toFixed(1)} dBm in ${bw.toLocaleString()} Hz`;
+  document.getElementById('bins').textContent = binCount.toLocaleString();
   // Show bin width and zoom level
   let zoomLevel = '';
   try {
@@ -1746,8 +1747,8 @@ function update_stats() {
   } catch (e) {
     // fallback to empty if any error
   }
-  document.getElementById('hz_per_bin').textContent = `Bin width: ${binWidthHz.toLocaleString()} Hz` + (zoomLevel !== '' ? `, Zoom: ${zoomLevel}` : '');
-  document.getElementById('blocks').innerHTML = "Blocks/poll: " + blocks_since_last_poll.toString();
+  document.getElementById('hz_per_bin').textContent = binWidthHz.toLocaleString() + (zoomLevel !== '' ? `, zoom ${zoomLevel}` : '');
+  document.getElementById('blocks').innerHTML = blocks_since_last_poll.toString();
   // Update the fft_avg_input value (number input)
   const fftAvgInput = document.getElementById('fft_avg_input');
   if (fftAvgInput) {
@@ -1756,9 +1757,9 @@ function update_stats() {
   document.getElementById('decay').innerHTML = "Decay: " + spectrum.decay.toString();
   document.getElementById("rx_rate").textContent = `RX rate: ${((rx_rate / 1000.0) * 8.0).toFixed(0)} kbps`;
   if (typeof ssrc !== 'undefined') {
-    document.getElementById('ssrc').innerHTML = "SSRC: " + ssrc.toString();
+    document.getElementById('ssrc').innerHTML = ssrc.toString();
   }
-  document.getElementById('version').innerHTML = "Version: v" + webserver_version;
+  document.getElementById('version').innerHTML = "v" + webserver_version;
   let bin = spectrum.hz_to_bin(spectrum.frequency);
   document.getElementById("cursor_data").textContent = "Tune: " + level_to_string(spectrum.frequency) + " @bin: " + bin.toLocaleString(); 
   // Use Math.round and .toLocaleString for centerHz to avoid floating-point artifacts

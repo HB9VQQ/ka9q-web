@@ -114,8 +114,7 @@
 
       function on_ws_open() {
         _wsReconnectDelay = 1000; _wsBanner(null); // HB9VQQ: reconnect succeeded
-        var _b = document.getElementById('ws-status-banner'); // HB9VQQ: undo the clickable idle notice
-        if (_b) { _b.style.pointerEvents = 'none'; _b.style.cursor = ''; _b.onclick = null; }
+        _idleNotice(null); // HB9VQQ: undo the clickable idle notice
         // HB9VQQ: until the server reports our requested frequency, its packets still carry
         // the new session's defaults (10 MHz / center 16.2 MHz): don't treat them as user state
         window._wsSynced = false;
@@ -339,12 +338,43 @@
           b.id = 'ws-status-banner';
           b.style.cssText = 'position:fixed;top:40px;left:50%;transform:translateX(-50%);z-index:10000;' +
             'background:#3a1010;color:#ffb0b0;border:1px solid #ff5050;border-radius:4px;' +
+            'box-sizing:border-box;width:max-content;max-width:92vw;text-align:center;' +
             'padding:6px 14px;font:13px monospace;box-shadow:0 2px 8px rgba(0,0,0,.6);pointer-events:none';
           document.body.appendChild(b);
         }
         b.textContent = text;
         b.style.display = '';
       }
+
+      // Clickable notice of the idle timeout; also in the title, for listeners with the page in the background
+      var _idleTitle = null;
+      var _idleClosed = false;        // the server has announced that it closes for this reason
+      function _idleNotice(text, title, onclick) {
+        _wsBanner(text);
+        var b = document.getElementById('ws-status-banner');
+        if (b) { b.style.pointerEvents = text ? 'auto' : 'none'; b.style.cursor = text ? 'pointer' : ''; b.onclick = onclick || null; }
+        if (_idleTitle !== null) { document.title = _idleTitle; _idleTitle = null; }
+        if (title) { _idleTitle = document.title; document.title = title + ' \u00b7 ' + _idleTitle; }
+      }
+
+      // "IDLE:<seconds>" from the server: nobody has used the page for long, it disconnects after <seconds>.
+      // "IDLE:0": somebody has, all is well again.
+      function _idleWarning(seconds) {
+        if (!(seconds > 0)) { _idleNotice(null); return; }
+        var at = new Date(Date.now() + seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        _idleNotice('Still listening? Click here to stay connected, otherwise the receiver disconnects at ' + at, 'Still listening?');
+      }
+
+      // Every click or key on the page counts as use (volume, filters, decoders ...), not only tuning
+      var _lastUse = 0;
+      function _pageUsed() {
+        if (_idleTitle === null && Date.now() - _lastUse < 60000) return;
+        _lastUse = Date.now();
+        if (ws) ws.send('K:');
+      }
+      ['pointerdown', 'keydown', 'wheel'].forEach(function(type) {
+        window.addEventListener(type, _pageUsed, { capture: true, passive: true });
+      });
 
       function on_ws_close(evt) {
         console.log("WebSocket closed:", evt);
@@ -363,14 +393,14 @@
         var z = parseInt(document.getElementById('zoom_level').value); if (isFinite(z)) target_zoom_level = z;
         var btn = document.getElementById('audio_button');
         window._resumeAudioAfterReconnect = !!(btn && btn.value === 'STOP');
-        // HB9VQQ: the server closed us for inactivity (code 4000): no auto-reconnect, wait for a click
-        if (evt && evt.code === 4000) {
-          _wsBanner('Disconnected after a long time without tuning \u2014 click here to reconnect');
-          var b = document.getElementById('ws-status-banner');
-          b.style.pointerEvents = 'auto'; b.style.cursor = 'pointer';
-          b.onclick = function() { b.onclick = null; _wsBanner('Reconnecting \u2026'); connectWebSocket(); };
+        // HB9VQQ: the server closed us for inactivity: no auto-reconnect, wait for a click
+        if (_idleClosed || (evt && evt.code === 4000)) {
+          _idleClosed = false;
+          _idleNotice('Disconnected because the page was not used for a long time \u2014 click here to reconnect', 'Disconnected',
+            function() { _idleNotice(null); _wsBanner('Reconnecting \u2026'); connectWebSocket(); });
           return;
         }
+        _idleNotice(null);
         _wsBanner('Connection to receiver lost \u2014 reconnecting in ' + Math.round(_wsReconnectDelay / 1000) + ' s \u2026');
         _wsReconnectTimer = setTimeout(function() {
           _wsReconnectTimer = null;
@@ -387,6 +417,9 @@
           //console.log(evt.data);
           let temp=evt.data.toString();
           let args=temp.split(":");
+          if (args[0] === 'IDLE') { // HB9VQQ
+            if (args[1] === 'CLOSED') _idleClosed = true; else _idleWarning(parseInt(args[1]));
+          }
           if(args[0]=='S') { // get our ssrc
             ssrc=parseInt(args[1]);
             // HB9VQQ: audio was on before a reconnect — restart it with the new SSRC

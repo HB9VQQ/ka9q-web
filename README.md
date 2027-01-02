@@ -42,7 +42,7 @@
 * Band selector with Amateur / Broadcast / Utility categories
 * Mode auto-switching by frequency: on the amateur bands by band plan (IARU Region 1: CWU in the CW segments, LSB/USB for phone, USB for digital), also when tuning by click, drag, wheel or keys; a mode chosen by hand stays until the next segment. Elsewhere LSB below 10 MHz, USB above, AM for broadcast. Option "Switch Modes by Frequency"
 * Changing from another mode to LSB or USB sets the step to 100 Hz; a step chosen by hand in SSB stays. On the amateur bands the frequency also moves up to the next full kHz (not for typed frequencies, memories, spots and share links)
-* Improved Options dialog styling and positioning
+* Options dialog in groups (windows, tuning, spectrum and waterfall, broadcast stations); data export and maintenance folded away
 * Frequency input Enter-to-tune support
 * Resizable spectrum/waterfall with live DX overlay tracking
 * Analog S-meter floating panel (draggable, analog/digital modes)
@@ -134,7 +134,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 
 ### CW decoder (`cw-panel.js`, `cw-decoder-worker.js`)
 
-* Window with the decoded text, opens by itself in the modes CWU and CWL. Once closed it stays closed until "CW Decoder Window" is switched on again under Options
+* Window with the decoded text, opens by itself in the modes CWU and CWL. Once closed it stays closed until "CW decoder" is switched on again under Options
 * Grey text at the end is still provisional, a new line starts after every change of frequency
 * Always decodes the received audio before RMNoise, equalizer and volume (on four frequencies compared side by side, RMNoise gave more errors), in the visitor's browser (no load on the server). Any signal in the CW filter (tone 300-700 Hz) is decoded, so with several stations in the filter narrow it or tune to one
 * The model and its runtime (16 MB) are loaded only when the window is shown for the first time
@@ -142,7 +142,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 
 ### RTTY decoder (`rtty-panel.js`, `rtty-decoder-worker.js`)
 
-* Window with the decoded text, switched on and off with "RTTY Decoder Window" under Options, off by default. It works in any mode: both tones only have to be in the filter, e.g. in USB tuned 1.5 kHz below the signal
+* Window with the decoded text, switched on and off with "RTTY decoder" under Options, off by default. It works in any mode: both tones only have to be in the filter, e.g. in USB tuned 1.5 kHz below the signal
 * Nothing to set: it finds the tones, the direction and the variant by itself (45.45 and 75 baud with 170 Hz shift, 50 baud with 450 Hz shift as used by the German weather service DWD). With several signals in the filter it takes the strongest. Text starts after about 3 seconds of signal, including those seconds; the window stays empty on noise and Morse
 * On the frequencies of the beacon DK0WCY (10144 and 3579 kHz) the CW window listens for RTTY too and switches by itself, because the beacon sends its report in both. A click on the DK0WCY label opens the window, leaving the frequency closes it again unless it was open before
 

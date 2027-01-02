@@ -80,11 +80,12 @@ function setSolPill(label, value, cssClass) {
     syncOverlaySize();
   });
 
-  // HB9VQQ: info box while the mouse is over an ON AIR badge
+  // HB9VQQ: info box while the mouse is over the callsign of a spot
   const onAirInfo = new OnAirInfo(dxCluster);
   spectrum.canvas.addEventListener('mousemove', e => {
     const rect = spectrum.canvas.getBoundingClientRect();
-    const spot = e.buttons ? null : dxOverlay.onAirAtPoint(e.clientX - rect.left, e.clientY - rect.top);
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const spot = e.buttons ? null : dxOverlay.onAirAtPoint(x, y) || dxOverlay.labelAtPoint(x, y);
     if (spot) onAirInfo.show(spot, e.clientX, e.clientY); else onAirInfo.hideSoon();
   });
   spectrum.canvas.addEventListener('mouseleave', () => onAirInfo.hideSoon());

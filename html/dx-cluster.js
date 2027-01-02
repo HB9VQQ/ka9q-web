@@ -28,14 +28,19 @@ for (const [continent, list] of Object.entries(CONTINENT_PREFIXES)) {
       _continentOf.set(from.slice(0, -1) + String.fromCharCode(c), continent);
   }
 }
-window._spotterContinent = function(call) {
+/** The part of a callsign that says where the station is, '' at sea or in the air */
+window.callPrefix = function(call) {
   // EA8/DL1ABC and W1AW/KH6: the shorter part says where; DL1ABC/P and RBN's DL1ABC-# do not matter
   const parts = String(call || '').toUpperCase().replace(/-.*$/, '').split('/')
     .filter(p => !/^(P|M|A|QRP|)$/.test(p));
-  if (!parts.length || parts.some(p => /^(MM|AM)$/.test(p))) return '?';   // at sea or in the air
+  if (!parts.length || parts.some(p => /^(MM|AM)$/.test(p))) return '';
   const area = parts.slice(1).find(p => /^\d$/.test(p));                     // RA3AAA/9
-  let c = parts.filter(p => !/^\d$/.test(p)).reduce((a, b) => b.length < a.length ? b : a, parts[0]);
-  if (area) c = c.replace(/^(\d?[A-Z]+)\d/, '$1' + area);
+  const c = parts.filter(p => !/^\d$/.test(p)).reduce((a, b) => b.length < a.length ? b : a, parts[0]);
+  return area ? c.replace(/^(\d?[A-Z]+)\d/, '$1' + area) : c;
+};
+window._spotterContinent = function(call) {
+  const c = window.callPrefix(call);
+  if (!c) return '?';
   // Russia: call areas 8, 9 and 0 are in Asia, except 8 and 9 with F, G or X (Perm, Komi)
   const ru = /^(?:R[A-Z]?|U[A-I])(\d)([A-Z]?)/.exec(c);
   if (ru && !c.startsWith('RI1AN'))
@@ -205,6 +210,12 @@ window.DXOverlay = class DXOverlay {
     const [x, y] = this._toDrawn(cssX, cssY);
     return this._onAirBoxes.find(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2)?.spot || null;
   }
+  // HB9VQQ: spot whose callsign is under a point, or null (spotAtPoint also finds the lines)
+  labelAtPoint(cssX, cssY) {
+    if (!this.enabled) return null;
+    const [x, y] = this._toDrawn(cssX, cssY);
+    return this._labelBoxes.find(b => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2)?.spot || null;
+  }
   // HB9VQQ: spot whose label is under the point or whose line is at most 5 pixels away, or null.
   // In pixels, not Hz: when zoomed in, a signal 2 kHz beside a spot is far away from it.
   spotAtPoint(cssX, cssY) {
@@ -351,11 +362,14 @@ window.DXOverlay = class DXOverlay {
   }
 };
 
-// HB9VQQ: info box shown while the mouse is over an ON AIR badge. The texts come from the DX
+// HB9VQQ: info box shown while the mouse is over the callsign of a spot: country, spotter, QRZ.com
+// link, for an ON AIR badge also the data of the DXpedition. The texts come from the DX
 // cluster and from da6it.de, so they are only ever set as textContent, never as HTML.
 window.OnAirInfo = class OnAirInfo {
   constructor(cluster) {
     this._cluster = cluster; this._spot = null; this._timer = null;
+    this._qrz = new Map();     // call -> data of qrz.json, null = service not there or nothing known
+    this._qrzOff = false; this._qrzTimer = null;
     this._el = document.createElement('div');
     this._el.id = 'onair-info'; this._el.hidden = true;
     document.body.appendChild(this._el);
@@ -372,9 +386,15 @@ window.OnAirInfo = class OnAirInfo {
   }
   _lines(spot) {
     const d = this._cluster.dxpeditions?.find(spot.dx_call);
-    if (!d) return null;
-    const out = [['h', spot.dx_call + (d.entity ? ' \u2013 ' + d.entity : '')]];
+    const q = this._qrz.get(spot.dx_call);
+    let country = d?.entity || dxccName(spot.dx_call);
+    // special calls like GB2WWA: QRZ knows the part of the United Kingdom
+    if (q?.land && q.call === spot.dx_call && (!country || country === 'United Kingdom')) country = q.land;
+    const out = [[d ? 'h' : 'n', spot.dx_call + (country ? ' \u2013 ' + country : '')]];
     out.push(['', `${spot.frequency} kHz ${spot.mode}, spotted by ${spot.spotter} ${OnAirInfo._ago(spot.time)}`]);
+    if (q?.name) out.splice(1, 0, ['', q.name + (q.call === spot.dx_call ? '' : ` (${q.call})`)]);
+    const where = [q?.town, q?.grid].filter(Boolean).join(', ');
+    if (where) out.splice(q.name ? 2 : 1, 0, ['', where]);
     if (spot.comment) out.push(['q', `\u201C${spot.comment}\u201D`]);
     // where else it is active: newest spot per band and mode, with the region filter
     const region = this._cluster.spotterRegion, others = new Map();
@@ -387,10 +407,10 @@ window.OnAirInfo = class OnAirInfo {
     }
     for (const s of [...others.values()].sort((a, b) => a.frequency - b.frequency))
       out.push(['', `Also: ${s.frequency} kHz ${s.mode}, ${OnAirInfo._ago(s.time)}`]);
-    out.push(['d', `${d.start} to ${d.end}` + (d.iota ? `, IOTA ${d.iota}` : '')]);
-    if (d.info) out.push(['d', d.info]);
-    if (d.qsl) out.push(['d', 'QSL: ' + d.qsl]);
-    const home = OnAirInfo._webUrl(d.homepage);
+    if (d) out.push(['d', `${d.start} to ${d.end}` + (d.iota ? `, IOTA ${d.iota}` : '')]);
+    if (d?.info) out.push(['d', d.info]);
+    if (d?.qsl) out.push(['d', 'QSL: ' + d.qsl]);
+    const home = OnAirInfo._webUrl(d?.homepage);
     if (home) out.push(['', 'Homepage: ' + home.hostname.replace(/^www\./, ''), home.href]);
     // QRZ does not find calls like S79/OL1T with the slash as %2F
     const call = spot.dx_call.split('/').map(encodeURIComponent).join('/');
@@ -401,9 +421,31 @@ window.OnAirInfo = class OnAirInfo {
   show(spot, clientX, clientY, flipX = clientX) {
     clearTimeout(this._timer);
     if (spot === this._spot && !this._el.hidden) return;   // do not run away from the mouse
-    const lines = this._lines(spot);
-    if (!lines) return this.hide();
     this._spot = spot;
+    this._render(spot, clientX, clientY, flipX);
+    clearTimeout(this._qrzTimer);
+    if (this._qrzOff || this._qrz.has(spot.dx_call)) return;
+    // only if the mouse stays: not for every callsign it passes
+    this._qrzTimer = setTimeout(async () => {
+      if (this._spot !== spot || !await this._loadQrz(spot.dx_call)) return;
+      if (this._spot === spot && !this._el.hidden) this._render(spot, clientX, clientY, flipX);
+    }, 250);
+  }
+  // name, town, locator and picture from QRZ.com, if the server has the service (qrz-lookup.py)
+  async _loadQrz(call) {
+    try {
+      const resp = await fetch('qrz.json?call=' + encodeURIComponent(call), { signal: AbortSignal.timeout(25000) });
+      if (resp.status === 404) this._qrzOff = true;
+      if (!resp.ok) return false;
+      const q = await resp.json();
+      if (q.error) return false;               // limit reached or QRZ.com down: maybe later
+      this._qrz.set(call, q.call ? q : null);
+      return !!q.call;
+    } catch { return false; }
+  }
+  _render(spot, clientX, clientY, flipX) {
+    const lines = this._lines(spot);
+    this._el.classList.toggle('plain', lines[0][0] === 'n');
     this._el.replaceChildren(...lines.map(([cls, text, href]) => {
       const div = document.createElement('div');
       if (cls) div.className = 'oa-' + cls;
@@ -414,6 +456,14 @@ window.OnAirInfo = class OnAirInfo {
       } else div.textContent = text;
       return div;
     }));
+    const image = OnAirInfo._webUrl(this._qrz.get(spot.dx_call)?.image);
+    if (image) {
+      const img = document.createElement('img');
+      img.referrerPolicy = 'no-referrer'; img.alt = '';
+      img.onerror = () => img.remove();
+      img.src = image.href;
+      this._el.prepend(img);
+    }
     this._el.hidden = false;
     // beside the pointer, always inside the window
     const w = this._el.offsetWidth, h = this._el.offsetHeight;
@@ -425,5 +475,5 @@ window.OnAirInfo = class OnAirInfo {
     clearTimeout(this._timer);
     this._timer = setTimeout(() => this.hide(), 400);
   }
-  hide() { clearTimeout(this._timer); this._el.hidden = true; this._spot = null; }
+  hide() { clearTimeout(this._timer); clearTimeout(this._qrzTimer); this._el.hidden = true; this._spot = null; }
 };

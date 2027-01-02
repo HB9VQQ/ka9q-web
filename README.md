@@ -126,6 +126,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * Spotter region filter (ALL / EU / NA / SA / AS / AF / OC)
 * Reconnecting WebSocket with exponential backoff
 * **ON AIR badge for DXpeditions** — spots of DXpeditions that are running now get a red ON AIR badge, a solid line and their own rows. One spot per band and mode is kept for them. The list comes from [DA6IT.de](https://da6it.de/en/dxpeditions/) via `dxpeditions-to-json.py`; without the list all spots look normal
+* **Info box on a callsign** (`dxcc.js`) — hover over the callsign of any spot to see the country, spotter, comment and a link to QRZ.com. The country comes from the prefix (table made from [@ham2k/lib-dxcc-data](https://www.npmjs.com/package/@ham2k/lib-dxcc-data), MIT license). With the optional `qrz-lookup.py` also name, town, locator and picture from QRZ.com
 * **Info box on the ON AIR badge** — hover to see country, spotter and comment, other active bands, dates, IOTA, operator info, QSL and links to QRZ.com and, where the [NG3K ADXO](https://www.ng3k.com/Misc/adxo.html) calendar has one, the homepage of the DXpedition. Click the badge to tune
 * **Known frequencies** (`freq-markers.js`) — labels in the noise at the bottom of the spectrum for FT8, FT4, SSTV, WSPR, JS8, PSK31, VarAC, Olivia, NCDXF beacons, QRP, digital voice and emergency frequencies on the HF amateur bands (IARU Region 1). Click a label to tune to the dial frequency in the right mode, hover for the full name. On FT8, FT4, SSTV, WSPR, JS8, PSK31, VarAC and Olivia the click also leaves out NR, EQ, Notch, RMNoise and Compress until another frequency is tuned (`digital-tune.js`). Labels without room are left out until you zoom in. Hidden in the Broadcast category; switch under Options, on by default
 * **VarAC window** (`varac-panel.js`) — optional list of the VarAC beacons, CQ calls and broadcast messages to all heard in the last hour on the calling frequency of the tuned band, with locator, services (email, AI, BBS, EmComm), SNR (the decoder's estimate on the VARA scale; it reads low for strong stations). A CQ shows, and a click tunes to, the slot where the station listens for answers. Switch it on under Options or click the VarAC label in the spectrum (it closes again when you leave that frequency), click a row to tune (the hint shows only where that changes the frequency). The **Map** button (`varac-map.js`) shows the stations with a known locator, coloured by SNR, and the receiver (callsign and locator from `station-config.js`), and fits the view to them; the map comes from this server (`world-map.json`, made from [Natural Earth](https://www.naturalearthdata.com/) data, public domain). Decoded on the server by `varac-monitor.py` with the receive-only `xara-monitor`; only the 500 Hz calling channel is decoded, chats move to other frequencies
@@ -270,6 +271,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/hb9vqq-ui.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/hb9vqq-init.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |
+| `html/dxcc.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/onair-panel.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/floating-window.js`, `html/cw-*`, `html/olivia-*` | `/usr/local/share/ka9q-web/html/` |
 | `html/bcl-overlay.js` | `/usr/local/share/ka9q-web/html/` |
@@ -278,6 +280,8 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `dxpeditions-to-json.py` | `/usr/local/bin/` |
 | `dxpeditions.service`, `dxpeditions.timer` | `/etc/systemd/system/` |
 | `html/varac-panel.js`, `html/varac-map.js`, `html/world-map.json`, `html/digital-tune.js` | `/usr/local/share/ka9q-web/html/` |
+| `qrz-lookup.py` | `/usr/local/bin/` |
+| `qrz-lookup.service` | `/etc/systemd/system/` |
 | `varac-monitor.py` | `/usr/local/bin/` |
 | `varac-monitor.service` | `/etc/systemd/system/` |
 | `rmnoise-proxy.py` | `/usr/local/bin/` |
@@ -371,6 +375,22 @@ sudo install -m 644 dxpeditions.service dxpeditions.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now dxpeditions.timer
 sudo systemctl start dxpeditions.service
+```
+
+### Optional: QRZ.com data in the info box
+
+Needs a QRZ.com account with an XML subscription. Check with QRZ.com whether your subscription covers showing
+the data on a public page. The login stays on the server, in a file that only root can read. Street, email and
+date of birth are not passed on. Answers are kept for a day, at most 500 callsigns are looked up in 24 hours.
+
+```bash
+sudo install -m 755 qrz-lookup.py /usr/local/bin/
+sudo install -m 644 qrz-lookup.service /etc/systemd/system/
+sudo install -m 600 /dev/null /etc/qrz-lookup.conf
+sudo nano /etc/qrz-lookup.conf      # two lines: username=YOURCALL and password=...
+sudo systemctl daemon-reload
+sudo systemctl enable --now qrz-lookup
+journalctl -u qrz-lookup -n 5
 ```
 
 ### Optional: VarAC window

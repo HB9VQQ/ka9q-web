@@ -121,29 +121,16 @@ let frame=0;
 (function(){
   const handle = document.getElementById('wf-resizer');
   const wfWrap = document.getElementById('wf-wrap');
-  const app    = document.getElementById('app');
   const MIN_H  = 80;
 
-  // Set initial height: fill available space minus all fixed strips
-  function fixedHeight() {
-    let h = 0;
-    for (const el of app.children) {
-      if (el === wfWrap || el === handle) continue;
-      h += el.offsetHeight;
-    }
-    return h;
+  // Without a height chosen with the handle the style sheet lets the spectrum fill the page.
+  // A chosen height shrinks if the window is too small for it, the controls stay visible.
+  function setHeight(px) {
+    wfWrap.style.flex = '0 1 auto';
+    wfWrap.style.height = px + 'px';
   }
-  function initHeight() {
-    const saved = localStorage.getItem('wf_wrap_height');
-    if (saved && parseFloat(saved) > MIN_H) {
-      wfWrap.style.height = saved + 'px';
-    } else {
-      const avail = window.innerHeight - fixedHeight() - handle.offsetHeight;
-      wfWrap.style.height = Math.max(MIN_H, avail) + 'px';
-    }
-  }
-  window.addEventListener('load', initHeight);
-  window.addEventListener('resize', initHeight);
+  const saved = parseFloat(localStorage.getItem('wf_wrap_height'));
+  if (saved > MIN_H) setHeight(saved);
 
   let startY = 0, startH = 0, dragging = false;
 
@@ -167,7 +154,7 @@ let frame=0;
     if (!dragging) return;
     const delta = e.clientY - startY;
     const newH  = Math.max(MIN_H, startH + delta);
-    wfWrap.style.height = newH + 'px';
+    setHeight(newH);
   });
 
   document.addEventListener('mouseup', () => {
@@ -195,7 +182,7 @@ let frame=0;
   document.addEventListener('touchmove', e => {
     if (!dragging) return;
     const delta = e.touches[0].clientY - startY;
-    wfWrap.style.height = Math.max(MIN_H, startH + delta) + 'px';
+    setHeight(Math.max(MIN_H, startH + delta));
     e.preventDefault();
   }, { passive: false });
 

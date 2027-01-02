@@ -70,6 +70,7 @@ function setSolPill(label, value, cssClass) {
   const _wfWrapEl = document.getElementById('wf-wrap');
   if (_wfWrapEl && window.ResizeObserver) {
     new ResizeObserver(() => {
+      spectrum.resize();
       syncOverlaySize();
       if (window._dxOverlay) window._dxOverlay.draw();
     }).observe(_wfWrapEl);
@@ -177,6 +178,38 @@ function setSolPill(label, value, cssClass) {
     window._restoreCenterPackets = 0;
   });
   // ── HB9VQQ END: pointerdown: cancel restore + track drag start ──
+
+  // ── Touch: one finger drags like the left mouse button, two fingers zoom ──
+  // A tap needs nothing here, the browser sends the mouse events for it.
+  (function() {
+    const canvas = spectrum.canvas;
+    let start = null, dragging = false, pinch = 0;
+    const mouse = (type, t) => canvas.dispatchEvent(new MouseEvent(type, {
+      bubbles: true, cancelable: true, clientX: t.clientX, clientY: t.clientY, button: 0, buttons: type === 'mouseup' ? 0 : 1 }));
+    const distance = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    let last = null;
+    const end = () => { if (dragging) mouse('mouseup', last); start = null; dragging = false; };
+    canvas.addEventListener('touchstart', e => {
+      end();
+      if (e.touches.length === 1) start = last = e.touches[0];
+      pinch = e.touches.length === 2 ? distance(e.touches) : 0;
+    }, { passive: true });
+    canvas.addEventListener('touchmove', e => {
+      // preventDefault: else the browser takes it for a fling and swallows the next tap
+      if (pinch && e.touches.length === 2) {
+        e.preventDefault();
+        const ratio = distance(e.touches) / pinch;
+        if (ratio > 1.4 || ratio < 0.7) { ratio > 1 ? zoomin() : zoomout(); pinch = distance(e.touches); }
+        return;
+      }
+      if (!start) return;
+      last = e.touches[0];
+      if (!dragging && Math.abs(last.clientX - start.clientX) > 8) { dragging = true; mouse('mousedown', start); }
+      if (dragging) { e.preventDefault(); mouse('mousemove', last); }
+    }, { passive: false });
+    canvas.addEventListener('touchend', end);
+    canvas.addEventListener('touchcancel', end);
+  })();
 
   // ── Filter bar drag ──
   (function() {

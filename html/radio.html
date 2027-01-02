@@ -383,6 +383,8 @@ body::before {
 .crow { display:flex; align-items:center; gap:5px }
 .tools-grid { display:grid; grid-template-columns:repeat(3, auto); justify-content:start; align-items:stretch }
 .tools-grid .cbtn { padding:3px 8px }
+/* compass.js hides Beam for antennas without a rotator: Full then fills the second row */
+#compass-btn[style*="none"] ~ #fullscreen-btn { grid-column:span 2 }
 
 input[type=range] {
   -webkit-appearance:none; height:3px; border-radius:2px;

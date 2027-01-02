@@ -443,8 +443,16 @@ window.OnAirInfo = class OnAirInfo {
       return !!q.call;
     } catch { return false; }
   }
-  _render(spot, clientX, clientY, flipX) {
-    const lines = this._lines(spot);
+  // the same box for a label of freq-markers.js that has a web page
+  showMarker(marker, clientX, clientY) {
+    clearTimeout(this._timer); clearTimeout(this._qrzTimer);
+    if (marker === this._spot && !this._el.hidden) return;
+    this._spot = marker;
+    this._fill([['n', marker.name], ['', `${marker.dial} kHz ${marker.mode.toUpperCase()}, click the label to tune`],
+      ...marker.info.map(text => ['d', text]), ['', marker.linkText, marker.link]]);
+    this._place(clientX, clientY, clientX);
+  }
+  _fill(lines) {
     this._el.classList.toggle('plain', lines[0][0] === 'n');
     this._el.replaceChildren(...lines.map(([cls, text, href]) => {
       const div = document.createElement('div');
@@ -456,6 +464,9 @@ window.OnAirInfo = class OnAirInfo {
       } else div.textContent = text;
       return div;
     }));
+  }
+  _render(spot, clientX, clientY, flipX) {
+    this._fill(this._lines(spot));
     const image = OnAirInfo._webUrl(this._qrz.get(spot.dx_call)?.image);
     if (image) {
       const img = document.createElement('img');
@@ -464,6 +475,9 @@ window.OnAirInfo = class OnAirInfo {
       img.src = image.href;
       this._el.prepend(img);
     }
+    this._place(clientX, clientY, flipX);
+  }
+  _place(clientX, clientY, flipX) {
     this._el.hidden = false;
     // beside the pointer, always inside the window
     const w = this._el.offsetWidth, h = this._el.offsetHeight;

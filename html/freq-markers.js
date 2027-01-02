@@ -13,6 +13,7 @@
 
 // Order = priority when there is no room for all labels. offset and width in kHz: where the
 // signals are, seen from the dial frequency (mirrored in LSB); width 0 = a single frequency.
+// info, linkText, link: lines and web page for the info box while the mouse is over the label
 // digital: a click also switches NR, EQ, Notch, RMNoise and Compress off (digital-tune.js)
 const FREQ_MARKERS = [
   { label: 'FT8',  name: 'FT8', digital: true, mode: 'usb', offset: 0, width: 3, color: '#ff40ff',
@@ -38,7 +39,9 @@ const FREQ_MARKERS = [
     khz: [14100, 18110, 21150, 24930, 28200] },
   // 30 m: all day, 80 m: only some hours of the day
   { label: 'DK0WCY', name: 'DK0WCY aurora beacon, space weather in CW', mode: 'cwu', width: 0, color: '#60ff90',
-    khz: [3579, 10144] },
+    khz: [3579, 10144],
+    info: ['Scheggerott near Flensburg, Germany, 30 W', '10144 kHz: all day, 3579 kHz: 07-08 and 15-18 UTC (summer 1 h earlier)'],
+    linkText: 'Meaning of the CW report: cq.sk', link: 'https://cq.sk/en/majak-dk0wcy' },
   { label: 'CW QRP', name: 'CW QRP (low power)', mode: 'cwu', width: 0, color: '#40e0e0',
     khz: [1836, 3560, 7030, 10116, 14060, 18086, 21060, 24906, 28060] },
   { label: 'SSB QRP', name: 'SSB QRP (low power)', mode: 'ssb', width: 0, color: '#e8e060',
@@ -78,7 +81,7 @@ window.FreqMarkers = class FreqMarkers {
     c.addEventListener('mousemove', e => {
       const r = c.getBoundingClientRect();
       const m = e.buttons ? null : this.atPoint(e.clientX - r.left, e.clientY - r.top);
-      c.title = m ? `${m.name}: ${m.dial} kHz ${m.mode.toUpperCase()}, click to tune` : '';
+      c.title = m && !m.link ? `${m.name}: ${m.dial} kHz ${m.mode.toUpperCase()}, click to tune` : '';
       if (m) c.style.cursor = 'pointer';
     });
     setInterval(() => this.update(), 250);   // spectrum.js has no event for a new span

@@ -20,6 +20,7 @@
 <script src="dxcc.js"></script>
 <script src="floating-window.js"></script>
 <script src="onair-panel.js"></script>
+<script src="memories-panel.js"></script>
 <script src="rtty-panel.js"></script>
 <script src="cw-panel.js"></script>
 <script src="olivia-panel.js"></script>
@@ -211,6 +212,28 @@ body::before {
   background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
   box-shadow:0 4px 24px rgba(0,0,0,0.7); color:var(--txt); font:14px/1.5 var(--f-mono);
 }
+#memories-panel {
+  position:fixed; z-index:210; top:130px; left:560px; width:min(360px, calc(100vw - 20px));
+  background:var(--ink2); border:1px solid var(--rule2); border-radius:6px;
+  box-shadow:0 4px 24px rgba(0,0,0,0.7); color:var(--txt); font:12px/1.4 var(--f-mono);
+}
+#memories-panel .oap-hdr { color:var(--amber); user-select:none; font-size:11px }
+#memories-panel form, .mem-foot { display:flex; gap:6px; align-items:center; padding:7px 8px }
+#memories-panel form { border-bottom:1px solid var(--rule) }
+#memories-panel form .num-inp { flex:1; min-width:0; text-align:left; font-size:12px; padding:3px 6px }
+.mem-foot { border-top:1px solid var(--rule) }
+.mem-msg { flex:1; min-width:0; color:var(--txt-dim); font-size:11px }
+.mem-msg button { background:none; border:none; padding:0 4px; color:var(--teal); font:inherit; text-decoration:underline; cursor:pointer }
+.mem-list { max-height:260px; overflow-y:auto }
+.mem-list div { display:flex; align-items:center }
+.mem-list div:hover { background:rgba(0,212,200,0.12) }
+.mem-list button { background:none; border:none; color:inherit; font:inherit; cursor:pointer; padding:4px 8px }
+.mem-go { flex:1; min-width:0; display:flex; gap:10px; text-align:left }
+.mem-go b { width:80px; text-align:right; color:var(--teal) }
+.mem-go i { width:28px; font-style:normal; color:var(--txt-dim) }
+.mem-go span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.mem-list .mem-del { color:var(--txt-dim) }
+.mem-list .mem-del:hover { color:var(--coral) }
 #cw-panel .oap-hdr { color:var(--teal); user-select:none }
 #rtty-panel { top:130px }
 #rtty-panel .oap-hdr { color:#ff8800; user-select:none }
@@ -622,6 +645,12 @@ input[type=range]::-webkit-slider-thumb {
   #ctrl-strip .ck input { width:20px; height:20px }
   #more-btn { display:block }
   .help-pc { display:none }
+  #memories-panel { top:50px; left:10px }
+  #memories-panel form .num-inp { height:36px; font-size:16px }
+  #memories-panel .cbtn { height:36px; font-size:12px }
+  .mem-list { max-height:170px }
+  .mem-list button { padding-top:9px; padding-bottom:9px; font-size:14px }
+  .mem-go b { width:90px }
 
   #dx-strip { padding:6px 0 }
   #dx-strip .sel { height:36px; font-size:16px !important }
@@ -875,12 +904,13 @@ input[type=range]::-webkit-slider-thumb {
               style="background:#2d5a27;padding:3px 8px">🧭 Beam</button>
       <!-- ── HB9VQQ END: compass button ── -->
       <!-- ── HB9VQQ BEGIN: share button ── -->
-      <button id="share-btn" class="cbtn" title="Copy shareable link with current frequency, mode, center and zoom"
+      <button id="share-btn" class="cbtn phone-more" title="Copy shareable link with current frequency, mode, center and zoom"
               onclick="shareLink()" style="padding:3px 8px">🔗 Share</button>
       <!-- ── HB9VQQ END: share button ── -->
     </div>
     <div class="crow" style="gap:5px">
       <button class="cbtn" onclick="document.getElementById('help-modal').style.display='flex'" title="Help" style="padding:3px 8px">? Help</button>
+      <button class="cbtn" id="memories-btn" title="Save and recall frequencies" style="padding:3px 8px">★ Memories</button>
       <button class="cbtn" id="fullscreen-btn" style="padding:3px 7px" title="Toggle fullscreen (or press F)"
               onclick="togglePageFullscreen()">⛶</button>
       <button class="cbtn" id="more-btn" title="Show or hide filter, spectrum, waterfall and audio settings" onclick="this.textContent = document.getElementById('app').classList.toggle('more') ? 'Less ▴' : 'More ▾'">More ▾</button>
@@ -1018,18 +1048,6 @@ input[type=range]::-webkit-slider-thumb {
 <span id="decay"        style="display:none"></span>
 <textarea id="note_text" style="display:none"></textarea>
 
-<!-- Memory panel (hidden — shown via Options) -->
-<div id="memories_box" style="display:none">
-  <select  id="memory_select"></select>
-  <input   id="memory_desc"       type="text" maxlength="20">
-  <button  id="save_memory">Save</button>
-  <button  id="recall_memory">Recall</button>
-  <button  id="delete_memory">Delete</button>
-  <button  id="export_memories">Export</button>
-  <input   id="import_memories"     type="file" accept="application/json" style="display:none">
-  <button  id="import_memories_btn">Import</button>
-</div>
-
 <!-- analog_smeter_box: radio.js checks this id to show/hide the analog meter.
      Visibility is delegated to the floating panel via JS. -->
 <div id="analog_smeter_box" style="display:none"></div>
@@ -1086,6 +1104,11 @@ input[type=range]::-webkit-slider-thumb {
       <tr><td>VarAC</td><td>Beacons and CQ calls of the last hour. Click a VarAC label or switch on under Options</td></tr>
       <tr><td>DK0WCY</td><td>Aurora beacon with space weather, CW and RTTY in the CW window</td></tr>
       <tr><td></td><td>Start the audio first: CW, RTTY and Olivia are decoded from it</td></tr>
+    </table>
+    <h4>MEMORIES</h4>
+    <table>
+      <tr><td>★ Memories</td><td>Window with your own frequencies: save the one you hear with its mode and a name, click one to tune to it</td></tr>
+      <tr><td>Export / Import</td><td>They are stored in this browser only. Export saves them to a file, for another browser or receiver</td></tr>
     </table>
     <h4 class="help-pc">KEYBOARD</h4>
     <table class="help-pc">

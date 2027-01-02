@@ -23,7 +23,8 @@
     <div class="o-row"><label for="waterfallSkipInput">Waterfall skip lines (0-3)</label><input type="number" id="waterfallSkipInput" title="Increase this value to slow the waterfall by skipping lines. 0 = no skipping, 3 = slowest." min="0" max="3" value="0" style="width:38px" onchange="setSkipWaterfallLines(this.value)"></div>
     <h4>Broadcast stations</h4>
     <div class="o-row"><label for="bclDbSelect">List</label><select id="bclDbSelect" onchange="if(window._bclOverlay){window._bclOverlay.setDb(this.value);}localStorage.setItem('bcl_db',this.value);"><option value="bcl_stations.json">EiBi + AOKI (merged)</option><option value="bcl_eibi.json">EiBi only</option><option value="bcl_aoki.json">AOKI only</option></select></div>
-    <label class="o-ck"><input type="checkbox" id="bclOnAirCb" onchange="localStorage.setItem('bcl_onair',this.checked);"> Now on air only</label>
+    <label class="o-ck" title="Hide stations that are off the air now and those without known times"><input type="checkbox" id="bclOnAirCb"> Now on air only</label>
+    <label class="o-ck" title="Long and medium wave: also label stations in countries more than 5000 km away"><input type="checkbox" id="bclFarCb"> Distant stations on LW and MW</label>
    </div>
   </div>
   <details id="optMore"><summary>Data export and maintenance</summary>

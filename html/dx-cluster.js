@@ -495,11 +495,15 @@ window.OnAirInfo = class OnAirInfo {
   }
   // the same box for a label of freq-markers.js that has a web page
   showMarker(marker, clientX, clientY) {
+    this.showLines(marker, [['n', marker.name], ['', `${marker.dial} kHz ${marker.mode.toUpperCase()}, click the label to tune`],
+      ...marker.info.map(text => ['d', text]), ['', marker.linkText, marker.link]], clientX, clientY);
+  }
+  // key: what the box is about, it is filled again only when that changes
+  showLines(key, lines, clientX, clientY) {
     clearTimeout(this._timer); clearTimeout(this._qrzTimer);
-    if (marker === this._spot && !this._el.hidden) return;
-    this._spot = marker;
-    this._fill([['n', marker.name], ['', `${marker.dial} kHz ${marker.mode.toUpperCase()}, click the label to tune`],
-      ...marker.info.map(text => ['d', text]), ['', marker.linkText, marker.link]]);
+    if (key === this._spot && !this._el.hidden) return;
+    this._spot = key;
+    this._fill(lines);
     this._place(clientX, clientY, clientX);
   }
   _fill(lines) {

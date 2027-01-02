@@ -2373,12 +2373,19 @@ function initializeDialogEventListeners() {
     // Get the position of the launch button
     const buttonRect = optionsButton.getBoundingClientRect();
 
-    // Position the dialog just below the launch button
+    // Position the dialog just above the launch button
     optionsDialog.style.position = 'fixed';
     optionsDialog.style.transform = 'none';
-    optionsDialog.style.left = `${Math.min(buttonRect.left, window.innerWidth - optionsDialog.offsetWidth - 10)}px`;
-    optionsDialog.style.top = 'auto';
-    optionsDialog.style.bottom = `${window.innerHeight - buttonRect.top + 10}px`;
+    optionsDialog.style.left = `${Math.max(10, Math.min(buttonRect.left, window.innerWidth - optionsDialog.offsetWidth - 10))}px`;
+    if (buttonRect.top > 300) {
+      optionsDialog.style.top = 'auto';
+      optionsDialog.style.bottom = `${window.innerHeight - buttonRect.top + 10}px`;
+      optionsDialog.style.maxHeight = `${buttonRect.top - 20}px`;
+    } else { // no room above the button
+      optionsDialog.style.top = '10px';
+      optionsDialog.style.bottom = 'auto';
+      optionsDialog.style.maxHeight = 'calc(100vh - 20px)';
+    }
 
     // Show the dialog
     optionsDialog.classList.add('open');
@@ -2421,10 +2428,11 @@ function makeDialogDraggable(dialog) {
   let offsetX, offsetY;
 
   dialog.addEventListener('mousedown', function (e) {
-    // Prevent dragging if the target is the slider or any other interactive element
-    if (e.target.id === 'panner_control') {
+    // Drag by the title bar only, not by the controls
+    if (!e.target.closest('.o-head') || e.target.closest('button')) {
       return;
     }
+    e.preventDefault(); // no text selection while dragging
 
     isDragging = true;
     offsetX = e.pageX - dialog.getBoundingClientRect().left - window.scrollX;
@@ -2437,6 +2445,7 @@ function makeDialogDraggable(dialog) {
     if (isDragging) {
       dialog.style.left = `${e.pageX - offsetX}px`;
       dialog.style.top = `${e.pageY - offsetY}px`;
+      dialog.style.bottom = 'auto'; // else the dialog is stretched between top and bottom
     }
   }
 

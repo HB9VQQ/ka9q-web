@@ -692,9 +692,9 @@ input[type=range]::-webkit-slider-thumb {
 
   <div class="fs fs-filter phone-more">
     <span class="lbl">Filter Hz</span>
-    <input id="filterLowInput"  type="number" class="num-inp" step="100" value="-1500" title="Filter low edge Hz" style="width:66px !important">
+    <input id="filterLowInput"  type="number" class="num-inp" step="100" value="-1500" title="Filter low edge Hz" style="width:72px !important">
     <span style="color:var(--rule2);font-size:10px">↔</span>
-    <input id="filterHighInput" type="number" class="num-inp" step="100" value="1500"  title="Filter high edge Hz" style="width:66px !important">
+    <input id="filterHighInput" type="number" class="num-inp" step="100" value="1500"  title="Filter high edge Hz" style="width:72px !important">
     <button id="edge_button" class="cbtn" onclick="sendFilterEdges()" style="padding:2px 6px;margin-left:2px" title="Send filter edges">Edge</button>
   </div>
 
@@ -748,13 +748,13 @@ input[type=range]::-webkit-slider-thumb {
     <div class="crow">
       <span class="rl">Ceil</span>
       <button class="cbtn" style="padding:2px 5px" onclick="rangeDecrease()" id="rangedec" title="Spectrum ceiling 5 dB lower: weak signals look taller">−</button>
-      <input type="number" id="spectrum_max" title="Level at the top of the spectrum, dB" class="num-inp" value="-65" style="width:50px" onchange="setSpectrumMax()">
+      <input type="number" id="spectrum_max" title="Level at the top of the spectrum, dB" class="num-inp" value="-65" style="width:60px" onchange="setSpectrumMax()">
       <button class="cbtn" style="padding:2px 5px" onclick="rangeIncrease()" id="rangeinc" title="Spectrum ceiling 5 dB higher">+</button>
     </div>
     <div class="crow">
       <span class="rl">Floor</span>
       <button class="cbtn" style="padding:2px 5px" onclick="baselineUp()" id="baseline_up" title="Spectrum floor 5 dB lower: the trace moves up">−</button>
-      <input type="number" id="spectrum_min" title="Level at the bottom of the spectrum, dB" class="num-inp" value="-125" style="width:52px" onchange="setSpectrumMin()">
+      <input type="number" id="spectrum_min" title="Level at the bottom of the spectrum, dB" class="num-inp" value="-125" style="width:60px" onchange="setSpectrumMin()">
       <button class="cbtn" style="padding:2px 5px" onclick="baselineDown()" id="baseline_down" title="Spectrum floor 5 dB higher: the trace moves down, hides noise">+</button>
     </div>
   </div>

@@ -44,7 +44,8 @@
   --rule:      #152235;
   --rule2:     #1c2f47;
   --teal:      #00d4c8;
-  --teal-dim:  #007a74;
+  --teal-dim:  #007a74;   /* lines */
+  --teal-txt:  #00aaa0;   /* text */
   --teal-glow: rgba(0,212,200,0.15);
   --amber:     #f5a623;
   --amber-dim: #a06a0a;
@@ -54,13 +55,14 @@
   --lime-dim:  #3a7a30;
   --violet:    #c084fc;
   --txt:       #b8cfe0;
-  --txt-dim:   #4a6a84;
+  --txt-dim:   #83a1b9;
   --txt-hi:    #e0f0ff;
   --white:     #f0f8ff;
 
   /* Typography */
   --f-ui:   'Chakra Petch', sans-serif;
   --f-mono: 'JetBrains Mono', monospace;
+  --fs-lbl: 11px;         /* labels; smaller on laptops */
 
   /* Sizes */
   --hdr-h:   32px;
@@ -121,7 +123,7 @@ body::before {
 #clock {
   margin-left:auto;
   font-family:var(--f-mono); font-size:12px; font-weight:500;
-  color:var(--teal-dim); letter-spacing:0.08em; flex-shrink:0;
+  color:var(--teal-txt); letter-spacing:0.08em; flex-shrink:0;
 }
 
 /* ───────────────────────────────────────────
@@ -281,7 +283,7 @@ body::before {
 #freq:focus { text-shadow:0 0 24px rgba(0,212,200,0.7) }
 .freq-unit {
   font-family:var(--f-ui); font-size:11px; font-weight:500; letter-spacing:0.1em;
-  color:var(--teal-dim); align-self:flex-end; padding-bottom:4px;
+  color:var(--teal-txt); align-self:flex-end; padding-bottom:4px;
 }
 
 /* Nudge + SET */
@@ -309,8 +311,8 @@ body::before {
 .fs:last-child { border-right:none }
 
 .lbl {
-  font-family:var(--f-ui); font-size:9px; font-weight:500; color:var(--txt-dim);
-  letter-spacing:0.12em; text-transform:uppercase; white-space:nowrap;
+  font-family:var(--f-ui); font-size:var(--fs-lbl); font-weight:500; color:var(--txt-dim);
+  letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap;
 }
 
 .sel {
@@ -350,8 +352,9 @@ body::before {
   padding:6px 12px; border-right:1px solid var(--rule); flex-shrink:0;
 }
 .cg:last-child { border-right:none }
+.rl { font-family:var(--f-mono); font-size:var(--fs-lbl); color:var(--txt-dim); min-width:5ch }
 .cg-title {
-  font-family:var(--f-ui); font-size:8px; font-weight:600; letter-spacing:0.16em;
+  font-family:var(--f-ui); font-size:var(--fs-lbl); font-weight:600; letter-spacing:0.08em;
   text-transform:uppercase; color:var(--txt-dim); margin-bottom:1px;
 }
 .crow { display:flex; align-items:center; gap:5px }
@@ -399,8 +402,8 @@ input[type=range]::-webkit-slider-thumb {
 }
 .dxg:last-child { border-right:none }
 .dxg-lbl {
-  font-family:var(--f-ui); font-size:8px; font-weight:600; letter-spacing:0.16em;
-  text-transform:uppercase; color:var(--teal-dim); white-space:nowrap;
+  font-family:var(--f-ui); font-size:var(--fs-lbl); font-weight:600; letter-spacing:0.08em;
+  text-transform:uppercase; color:var(--teal-txt); white-space:nowrap;
 }
 
 /* Mode of the spots: button with a list to tick, SpotModeMenu in dx-cluster.js */
@@ -468,14 +471,14 @@ input[type=range]::-webkit-slider-thumb {
 .legend { display:flex; gap:7px; align-items:center }
 .leg {
   display:flex; align-items:center; gap:3px;
-  font-family:var(--f-mono); font-size:9px; color:var(--txt-dim); cursor:pointer; transition:color .1s;
+  font-family:var(--f-mono); font-size:var(--fs-lbl); color:var(--txt-dim); cursor:pointer; transition:color .1s;
 }
 .leg:hover,.leg.on { color:var(--txt-hi) }
 .leg-sq { width:8px; height:8px; border-radius:1px; flex-shrink:0; opacity:0.85 }
 
 /* Bridge URL */
 .bridge-inp {
-  background:var(--ink2); border:1px solid var(--rule2); color:var(--teal-dim);
+  background:var(--ink2); border:1px solid var(--rule2); color:var(--teal-txt);
   font-family:var(--f-mono); font-size:9px; padding:2px 6px; border-radius:2px;
   outline:none; width:170px;
 }
@@ -487,13 +490,13 @@ input[type=range]::-webkit-slider-thumb {
 #stat-bar {
   background:var(--ink2); border-top:none;
   display:flex; align-items:center; overflow:hidden;
-  font-family:var(--f-mono); font-size:9px; flex-shrink:0;
+  font-family:var(--f-mono); font-size:10px; flex-shrink:0;
 }
 .si {
   display:flex; align-items:center; gap:4px;
-  padding:0 10px; border-right:1px solid var(--rule); height:100%; flex-shrink:0;
+  padding:0 6px; border-right:1px solid var(--rule); height:100%; flex-shrink:0;
 }
-.si-lbl { color:var(--txt-dim); letter-spacing:0.08em; text-transform:uppercase }
+.si-lbl { color:var(--txt-dim); text-transform:uppercase }
 .si-val { color:var(--txt); }
 .si-val.hi { color:var(--teal) }
 .si-val.warn { color:var(--amber) }
@@ -501,7 +504,7 @@ input[type=range]::-webkit-slider-thumb {
 
 /* WWV tail */
 .wwv-tail {
-  margin-left:auto; padding:0 10px; color:var(--txt-dim); font-size:9px;
+  margin-left:auto; padding:0 10px; color:var(--txt-dim); font-size:inherit;
   white-space:nowrap; border-left:1px solid var(--rule);
 }
 .wwv-tail a { color:inherit; text-decoration:none }
@@ -536,12 +539,28 @@ input[type=range]::-webkit-slider-thumb {
 #dialogOverlay.open { display:block; }
   @keyframes rec-flash { 0%,100%{opacity:1} 50%{opacity:0.2} }
   .recording { animation: rec-flash 1s ease-in-out infinite; color:#ff4444 !important; border-color:#ff4444 !important; }
+/* Help */
+#help-modal { position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,0.75); align-items:center; justify-content:center }
+.help-box {
+  position:relative; box-sizing:border-box; width:92%; max-width:620px; max-height:86vh; overflow-y:auto; padding:18px 24px;
+  background:#0d1b2a; border:1px solid var(--teal-dim); border-radius:6px; box-shadow:0 8px 40px rgba(0,0,0,0.9);
+  font-size:13px; line-height:1.4; color:var(--txt);
+}
+.help-box h3 { font-size:14px; color:var(--teal); letter-spacing:0.08em; padding-right:30px }
+.help-box h4 { font-size:12px; color:var(--teal); letter-spacing:0.08em; margin:16px 0 4px }
+.help-box table { width:100%; border-collapse:collapse }
+.help-box td { padding:2px 0; vertical-align:top }
+.help-box td:first-child { width:34%; padding-right:12px; color:var(--txt-hi) }
+.help-box p { margin:4px 0 }
+.help-foot { color:var(--txt-dim); font-size:11px; margin-top:16px !important }
+.help-close { position:absolute; top:8px; right:10px; width:32px; height:32px; background:none; border:none; color:var(--txt); font-size:18px; cursor:pointer }
 /* ───────────────────────────────────────────
    SMALLER SCREENS
 ─────────────────────────────────────────── */
 #more-btn { display:none }
 /* Laptop: narrower gaps and sliders, so that the last group (Options ...) still fits */
 @media (max-width:1560px) {
+  :root { --fs-lbl:10px }
   .cg { padding:6px 8px }
   .fs { padding:0 8px }
   #ctrl-strip .crow { gap:4px }
@@ -602,6 +621,7 @@ input[type=range]::-webkit-slider-thumb {
   #ctrl-strip .ck { font-size:14px; min-height:32px }
   #ctrl-strip .ck input { width:20px; height:20px }
   #more-btn { display:block }
+  .help-pc { display:none }
 
   #dx-strip { padding:6px 0 }
   #dx-strip .sel { height:36px; font-size:16px !important }
@@ -713,8 +733,8 @@ input[type=range]::-webkit-slider-thumb {
     <span id="snr_units" style="font-family:var(--f-mono);font-size:10px;color:var(--txt-dim)"></span>
     <span id="snr_data"  style="font-family:var(--f-mono);font-size:10px;color:var(--teal);min-width:48px"></span>
     <button id="smeter-popup-btn" title="Toggle analog S-meter" style="
-      background:var(--ink3); border:1px solid var(--rule2); color:var(--teal-dim);
-      font-family:var(--f-ui); font-size:9px; font-weight:600; letter-spacing:0.08em;
+      background:var(--ink3); border:1px solid var(--rule2); color:var(--teal-txt);
+      font-family:var(--f-ui); font-size:11px; font-weight:600; letter-spacing:0.08em;
       padding:2px 6px; border-radius:2px; cursor:pointer; margin-left:4px;
       transition:all .15s;">S⊙</button>
   </div>
@@ -726,42 +746,42 @@ input[type=range]::-webkit-slider-thumb {
   <div class="cg phone-more">
     <div class="cg-title">Spectrum</div>
     <div class="crow">
-      <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:28px">Ceil</span>
-      <button class="cbtn" style="padding:2px 5px" onclick="rangeDecrease()" id="rangedec">−</button>
-      <input type="number" id="spectrum_max" class="num-inp" value="-65" style="width:50px" onchange="setSpectrumMax()">
-      <button class="cbtn" style="padding:2px 5px" onclick="rangeIncrease()" id="rangeinc">+</button>
+      <span class="rl">Ceil</span>
+      <button class="cbtn" style="padding:2px 5px" onclick="rangeDecrease()" id="rangedec" title="Spectrum ceiling 5 dB lower: weak signals look taller">−</button>
+      <input type="number" id="spectrum_max" title="Level at the top of the spectrum, dB" class="num-inp" value="-65" style="width:50px" onchange="setSpectrumMax()">
+      <button class="cbtn" style="padding:2px 5px" onclick="rangeIncrease()" id="rangeinc" title="Spectrum ceiling 5 dB higher">+</button>
     </div>
     <div class="crow">
-      <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:28px">Floor</span>
-      <button class="cbtn" style="padding:2px 5px" onclick="baselineDown()" id="baseline_down">−</button>
-      <input type="number" id="spectrum_min" class="num-inp" value="-125" style="width:52px" onchange="setSpectrumMin()">
-      <button class="cbtn" style="padding:2px 5px" onclick="baselineUp()" id="baseline_up">+</button>
+      <span class="rl">Floor</span>
+      <button class="cbtn" style="padding:2px 5px" onclick="baselineUp()" id="baseline_up" title="Spectrum floor 5 dB lower: the trace moves up">−</button>
+      <input type="number" id="spectrum_min" title="Level at the bottom of the spectrum, dB" class="num-inp" value="-125" style="width:52px" onchange="setSpectrumMin()">
+      <button class="cbtn" style="padding:2px 5px" onclick="baselineDown()" id="baseline_down" title="Spectrum floor 5 dB higher: the trace moves down, hides noise">+</button>
     </div>
   </div>
 
   <div class="cg phone-more">
     <div class="cg-title">Waterfall</div>
     <div class="crow">
-      <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:22px">Ceil</span>
+      <span class="rl">Ceil</span>
       <input type="range" id="waterfall_max_range" min="-140" max="0"   value="-65"  style="width:80px" oninput="setWaterfallMax()" title="Waterfall ceiling dBm">
-      <input type="text"  id="waterfall_max"       style="width:46px" readonly class="num-inp">
+      <input type="text"  id="waterfall_max"  title="Level shown in the brightest colour"      style="width:46px" readonly class="num-inp">
     </div>
     <div class="crow">
-      <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:22px">Floor</span>
+      <span class="rl">Floor</span>
       <input type="range" id="waterfall_min_range" min="-150" max="-40" value="-115" style="width:80px" oninput="setWaterfallMin()" title="Waterfall floor dBm">
-      <input type="text"  id="waterfall_min"       style="width:46px" readonly class="num-inp">
+      <input type="text"  id="waterfall_min"  title="Level shown in the darkest colour"      style="width:46px" readonly class="num-inp">
     </div>
   </div>
 
   <div class="cg phone-more">
     <div class="cg-title">View / Zoom</div>
     <div class="crow">
-      <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim);width:26px">Zoom</span>
+      <span class="rl">Zoom</span>
       <input type="range" id="zoom_level" name="zoom" min="0" max="15" value="0"
              style="width:80px" oninput="setZoom()" onmousedown="zoomMouseDown()"
              onmouseup="zoomMouseUp()" title="Spectrum zoom">
-      <button class="cbtn" id="zoomminus" onclick="zoomout()"    style="padding:2px 5px">−</button>
-      <button class="cbtn" id="zoomplus"  onclick="zoomin()"     style="padding:2px 5px">+</button>
+      <button class="cbtn" id="zoomminus" title="Zoom out (Ctrl + mouse wheel)" onclick="zoomout()"    style="padding:2px 5px">−</button>
+      <button class="cbtn" id="zoomplus"  title="Zoom in (Ctrl + mouse wheel)" onclick="zoomin()"     style="padding:2px 5px">+</button>
       <button class="cbtn" id="zoomcenter" onclick="zoomcenter()" style="padding:2px 7px" title="Center on tune">⊙</button>
     </div>
     <div class="crow" style="gap:5px">
@@ -774,10 +794,10 @@ input[type=range]::-webkit-slider-thumb {
   <div class="cg phone-more">
     <div class="cg-title">Display</div>
     <div class="crow" style="gap:8px">
-      <label class="ck"><input type="checkbox" id="check_live" checked>Live</label>
-      <label class="ck"><input type="checkbox" id="check_max" onclick="checkMaxMinChanged()">Max</label>
-      <label class="ck"><input type="checkbox" id="check_min" onclick="checkMaxMinChanged()">Min</label>
-      <label class="ck"><input type="checkbox" id="freeze_min_max">Freeze</label>
+      <label class="ck" title="Show the current spectrum"><input type="checkbox" id="check_live" checked>Live</label>
+      <label class="ck" title="Show the trace of the highest levels (needs Max Hold)"><input type="checkbox" id="check_max" onclick="checkMaxMinChanged()">Max</label>
+      <label class="ck" title="Show the trace of the lowest levels (needs Max Hold)"><input type="checkbox" id="check_min" onclick="checkMaxMinChanged()">Min</label>
+      <label class="ck" title="Stop updating the Max and Min traces"><input type="checkbox" id="freeze_min_max">Freeze</label>
     </div>
     <div class="crow" style="gap:6px">
       <span class="lbl">Avg</span>
@@ -786,40 +806,40 @@ input[type=range]::-webkit-slider-thumb {
              oninput="document.getElementById('fft_avg_val').textContent=this.value">
       <span id="fft_avg_val" style="font-family:var(--f-mono);font-size:10px;color:var(--teal);min-width:20px">10</span>
       <span class="lbl" style="margin-left:4px">Decay</span>
-      <select id="decay_list" class="sel" style="font-size:10px" onchange="spectrum.setDecay(this.value)">
+      <select id="decay_list" title="How fast the Max trace falls: 1.001 slowly, 1.1 fast" class="sel" style="font-size:10px" onchange="spectrum.setDecay(this.value)">
         <option value="9999">∞</option><option value="1.001">1.001</option>
         <option value="1.01" selected>1.01</option><option value="1.1">1.1</option>
       </select>
     </div>
     <div class="crow" style="gap:8px">
-      <label class="ck"><input type="checkbox" id="max_hold" onchange="spectrum.setMaxHold(this.checked)">Max Hold</label>
+      <label class="ck" title="Remember the highest and lowest levels; tick Max or Min to see them"><input type="checkbox" id="max_hold" onchange="spectrum.setMaxHold(this.checked)">Max Hold</label>
     </div>
   </div>
 
   <div class="cg phone-more">
     <div class="cg-title">FFT</div>
     <div class="crow">
-      <button class="cbtn on" id="pause" onclick="spectrum.togglePaused()" style="color:#00d4c8;border:1px solid #00d4c8">⏸ Pause</button>
-      <button class="cbtn warn" id="autoscale" onclick="autoscaleButtonPush()">Autoscale</button>
+      <button class="cbtn on" id="pause" title="Stop or continue spectrum and waterfall, the audio goes on" onclick="spectrum.togglePaused()" style="color:#00d4c8;border:1px solid #00d4c8">⏸ Pause</button>
+      <button class="cbtn warn" id="autoscale" title="Set ceiling and floor to fit the signals shown now" onclick="autoscaleButtonPush()">Autoscale</button>
     </div>
     <div class="crow" style="gap:6px">
       <span class="lbl">Meter</span>
-      <select id="meter" class="sel" style="font-size:10px" onchange="meterType = parseInt(this.value)">
+      <select id="meter" title="What the S meter shows: signal level, signal to noise ratio or overloads of the receiver (OVR)" class="sel" style="font-size:10px" onchange="meterType = parseInt(this.value)">
         <option value="0">Signal</option><option value="1" selected>SNR</option><option value="2">OVR</option>
       </select>
-      <label class="ck" style="margin-left:4px"><input type="checkbox" id="cursor" onclick="spectrum.cursorCheck()">Cursor</label>
+      <label class="ck" style="margin-left:4px" title="Second marker for measuring: a click or the mouse wheel moves the marker, not the receiver"><input type="checkbox" id="cursor" onclick="spectrum.cursorCheck()">Cursor</label>
     </div>
   </div>
 
   <div class="cg cg-audio">
     <div class="cg-title">Audio</div>
     <div class="crow">
-      <button class="cbtn go" id="audio_button" value="START" onclick="audio_start_stop()" style="min-width:110px;color:#c084fc;border:1px solid #c084fc">▶ Start Audio</button>
+      <button class="cbtn go" id="audio_button" title="Start or stop the audio (Space bar)" value="START" onclick="audio_start_stop()" style="min-width:110px;color:#c084fc;border:1px solid #c084fc">▶ Start Audio</button>
       <!-- ── HB9VQQ BEGIN: rmnoise buttons ── -->
       <button id="rmn-quick-toggle" class="cbtn" title="RMNoise AI Denoising Settings"
               style="background:#6f42c1;padding:3px 8px">🤖 RMN</button>
       <!-- ── HB9VQQ END: rmnoise buttons ── -->
-      <button class="cbtn" id="toggleRecording" onclick="toggleAudioRecording()" style="padding:3px 8px">⏺ Record</button>
+      <button class="cbtn" id="toggleRecording" title="Record the audio; press again to stop and save the file" onclick="toggleAudioRecording()" style="padding:3px 8px">⏺ Record</button>
     </div>
     <div class="crow">
       <span class="lbl">Vol</span>
@@ -863,7 +883,7 @@ input[type=range]::-webkit-slider-thumb {
       <button class="cbtn" onclick="document.getElementById('help-modal').style.display='flex'" title="Help" style="padding:3px 8px">? Help</button>
       <button class="cbtn" id="fullscreen-btn" style="padding:3px 7px" title="Toggle fullscreen (or press F)"
               onclick="togglePageFullscreen()">⛶</button>
-      <button class="cbtn" id="more-btn" onclick="this.textContent = document.getElementById('app').classList.toggle('more') ? 'Less ▴' : 'More ▾'">More ▾</button>
+      <button class="cbtn" id="more-btn" title="Show or hide filter, spectrum, waterfall and audio settings" onclick="this.textContent = document.getElementById('app').classList.toggle('more') ? 'Less ▴' : 'More ▾'">More ▾</button>
     </div>
   </div>
 
@@ -874,9 +894,9 @@ input[type=range]::-webkit-slider-thumb {
 
   <!-- Enable + status -->
   <div class="dxg" style="padding-left:10px">
-    <button class="dx-toggle" id="dx-toggle">◉ DX SPOTS</button>
+    <button class="dx-toggle" id="dx-toggle" title="Show or hide the DX spots in the spectrum">◉ DX SPOTS</button>
     <span class="dot" id="dx-dot"></span>
-    <span style="font-family:var(--f-mono);font-size:9px;color:var(--txt-dim)" id="dx-status">Connected</span>
+    <span class="rl" id="dx-status">Connected</span>
     <span class="spot-badge" id="dx-count" title="Spots on current span">0</span>
   </div>
 
@@ -885,14 +905,14 @@ input[type=range]::-webkit-slider-thumb {
   <!-- Filters -->
   <div class="dxg">
     <span class="dxg-lbl">Age</span>
-    <select class="sel" style="font-size:10px">
+    <select class="sel" style="font-size:10px" title="Show spots up to this age">
       <option>15 min</option><option selected>30 min</option><option>60 min</option>
     </select>
     <span class="dxg-lbl" style="margin-left:4px">Mode</span>
     <button type="button" class="sel" id="dx-mode-sel" style="font-size:10px" value="All"
             title="Modes of the spots, several can be chosen">All</button>
     <span class="dxg-lbl" style="margin-left:4px">Spotter Region</span>
-    <select class="sel" id="dx-region-sel" style="font-size:10px">
+    <select class="sel" id="dx-region-sel" title="Only spots reported from this continent" style="font-size:10px">
       <option selected>All</option><option>EU</option><option>NA</option>
       <option>SA</option><option>AS</option><option>AF</option><option>OC</option>
     </select>
@@ -937,7 +957,7 @@ input[type=range]::-webkit-slider-thumb {
   <div class="si"><span class="si-lbl">Blocks</span> <span id="blocks"     class="si-val">—</span></div>
   <div class="si"><span class="si-lbl">SSRC</span>   <span id="ssrc"       class="si-val">—</span></div>
   <div class="si"><span class="si-lbl">GPS</span>    <span id="gps_time"   class="si-val">—</span></div>
-  <div class="si"><span class="si-lbl">Ver</span>    <span id="version"    class="si-val" style="color:var(--teal-dim)">—</span></div>
+  <div class="si"><span class="si-lbl">Ver</span>    <span id="version"    class="si-val" style="color:var(--teal-txt)">—</span></div>
   <div class="wwv-tail"><a href="https://www.hamqsl.com/solar.html" target="_blank" id="wwv_solar">WWV: SFI=141 A=7 K=1.67 · 2026-Mar-05 11:38z ↗</a></div>
 </div>
 
@@ -953,10 +973,10 @@ input[type=range]::-webkit-slider-thumb {
     display:flex; align-items:center; justify-content:space-between;
     background:var(--ink3); padding:4px 8px; border-radius:6px 6px 0 0;
     cursor:move; border-bottom:1px solid var(--rule);">
-    <span style="font-family:var(--f-ui);font-size:9px;font-weight:600;letter-spacing:0.14em;color:var(--teal-dim);">S-METER</span>
+    <span style="font-family:var(--f-ui);font-size:11px;font-weight:600;letter-spacing:0.14em;color:var(--teal-txt);">S-METER</span>
     <div style="display:flex;gap:3px;align-items:center;">
-      <button id="smeter-mode-analog" onclick="setSMeterMode('analog')" style="font-size:8px;padding:1px 5px;cursor:pointer;border-radius:2px;background:#1a2a3a;color:#00d4c8;border:1px solid #00d4c8;">∿</button>
-      <button id="smeter-mode-digital" onclick="setSMeterMode('digital')" style="font-size:8px;padding:1px 5px;cursor:pointer;border-radius:2px;background:transparent;color:#2a4a5a;border:1px solid #2a4a5a;">▤</button>
+      <button id="smeter-mode-analog" title="Needle" onclick="setSMeterMode('analog')" style="font-size:11px;padding:1px 5px;cursor:pointer;border-radius:2px;background:#1a2a3a;color:#00d4c8;border:1px solid #00d4c8;">∿</button>
+      <button id="smeter-mode-digital" title="Bars" onclick="setSMeterMode('digital')" style="font-size:11px;padding:1px 5px;cursor:pointer;border-radius:2px;background:transparent;color:#83a1b9;border:1px solid #2a4a5a;">▤</button>
     </div>
     <button id="smeter-float-close" style="
       background:none; border:none; color:var(--txt-dim); font-size:13px;
@@ -1031,56 +1051,73 @@ input[type=range]::-webkit-slider-thumb {
 <script src="rmnoise.js"></script>
 <!-- ── HB9VQQ END: rmnoise script ── -->
 
-<div id="help-modal" style="
-  display:none; position:fixed; inset:0; z-index:1000;
-  background:rgba(0,0,0,0.75); align-items:center; justify-content:center;">
-  <div style="
-    background:#0d1a0d; border:1px solid #1e3a1e; border-radius:8px;
-    padding:20px 24px; max-width:560px; width:90%; max-height:80vh;
-    overflow-y:auto; box-shadow:0 8px 40px rgba(0,0,0,0.9);
-    font-family:monospace; color:#aaccaa; position:relative;">
-    <button onclick="document.getElementById('help-modal').style.display='none'"
-      style="position:absolute;top:8px;right:12px;background:none;border:none;
-             color:#557755;font-size:16px;cursor:pointer;">✕</button>
-    <div style="font-size:11px;font-weight:600;letter-spacing:0.15em;color:#00d4c8;margin-bottom:14px;">HELP — <span id="sc-help-callsign">HB9VQQ</span> ka9q-web</div>
-
-    <div style="color:#00d4c8;font-size:10px;letter-spacing:0.1em;margin:10px 0 6px;">MOUSE</div>
-    <table style="width:100%;font-size:11px;border-collapse:collapse;">
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Left drag spectrum</td><td style="color:#aaaaaa;">Pan frequency</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Right drag spectrum</td><td style="color:#aaaaaa;">Tune frequency</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Left click spectrum</td><td style="color:#aaaaaa;">Tune to click frequency</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Drag passband bar</td><td style="color:#aaaaaa;">Retune frequency</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Drag passband edge</td><td style="color:#aaaaaa;">Filter narrower / wider</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Click DX callsign</td><td style="color:#aaaaaa;">Tune to spot frequency</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Mouse wheel</td><td style="color:#aaaaaa;">Tune frequency by step</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Ctrl + wheel</td><td style="color:#aaaaaa;">Zoom in / out</td></tr>
+<div id="help-modal" style="display:none">
+  <div class="help-box">
+    <button class="help-close" onclick="document.getElementById('help-modal').style.display='none'" title="Close (Esc)">✕</button>
+    <h3>HELP — <span id="sc-help-callsign">HB9VQQ</span> ka9q-web</h3>
+    <h4 class="help-pc">MOUSE</h4>
+    <table class="help-pc">
+      <tr><td>Click</td><td>Tune to this frequency</td></tr>
+      <tr><td>Mouse wheel</td><td>Tune by one step</td></tr>
+      <tr><td>Ctrl + wheel</td><td>Zoom in / out</td></tr>
+      <tr><td>Left drag</td><td>Move the spectrum</td></tr>
+      <tr><td>Right drag</td><td>Move the tuned frequency</td></tr>
+      <tr><td>Drag the passband</td><td>Tune</td></tr>
+      <tr><td>Drag a passband edge</td><td>Filter narrower / wider</td></tr>
     </table>
-
-    <div style="color:#00d4c8;font-size:10px;letter-spacing:0.1em;margin:10px 0 6px;">KEYBOARD — works in fullscreen (except F)</div>
-    <table style="width:100%;font-size:11px;border-collapse:collapse;">
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;width:80px;">F</td><td style="color:#aaaaaa;">Toggle fullscreen (always)</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Space</td><td style="color:#aaaaaa;">Pause / resume spectrum</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">C</td><td style="color:#aaaaaa;">Toggle color scheme</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">M</td><td style="color:#aaaaaa;">Toggle Max Hold</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">A</td><td style="color:#aaaaaa;">Autoscale</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">Z</td><td style="color:#aaaaaa;">Center spectrum on tuned frequency</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">I / O</td><td style="color:#aaaaaa;">Zoom in / out</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">S / W</td><td style="color:#aaaaaa;">Increase / decrease spectrum height</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">+ / −</td><td style="color:#aaaaaa;">Increase / decrease averaging</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">↑ / ↓</td><td style="color:#aaaaaa;">Baseline up / down</td></tr>
-      <tr><td style="color:#88bb88;padding:2px 8px 2px 0;">← / →</td><td style="color:#aaaaaa;">Tune frequency by selected step (always)</td></tr>
+    <h4>TOUCH</h4>
+    <table>
+      <tr><td>Tap</td><td>Tune to this frequency</td></tr>
+      <tr><td>Swipe</td><td>Move the spectrum</td></tr>
+      <tr><td>Two fingers</td><td>Zoom in / out</td></tr>
+      <tr><td>More</td><td>Filter, spectrum, waterfall and audio settings</td></tr>
     </table>
-
-    <div style="color:#00d4c8;font-size:10px;letter-spacing:0.1em;margin:10px 0 6px;">DX CLUSTER COLORS</div>
-    <table style="width:100%;font-size:11px;border-collapse:collapse;">
-      <tr><td style="color:#00ffff;padding:2px 8px 2px 0;">■ Cyan</td><td style="color:#aaaaaa;">CW</td></tr>
-      <tr><td style="color:#ffff00;padding:2px 8px 2px 0;">■ Yellow</td><td style="color:#aaaaaa;">SSB</td></tr>
-      <tr><td style="color:#ff40ff;padding:2px 8px 2px 0;">■ Magenta</td><td style="color:#aaaaaa;">FT8 / FT4</td></tr>
-      <tr><td style="color:#ff8800;padding:2px 8px 2px 0;">■ Orange</td><td style="color:#aaaaaa;">RTTY</td></tr>
-      <tr><td style="color:#888888;padding:2px 8px 2px 0;">■ Grey</td><td style="color:#aaaaaa;">Other</td></tr>
+    <h4>LABELS IN THE SPECTRUM</h4>
+    <table>
+      <tr><td>Callsign of a DX spot</td><td>Click: tune to it. Mouse over it: country and link to QRZ.com</td></tr>
+      <tr><td>FT8, SSTV, WSPR ...</td><td>Click: tune to this well-known frequency in the right mode</td></tr>
+      <tr><td>VarAC, OLIVIA, DK0WCY</td><td>Click: also opens the matching window, see below</td></tr>
     </table>
-
-    <div style="color:#557755;font-size:9px;margin-top:14px;"><span id="sc-help-footer">rx888.hb9vqq.ch — HB9VQQ — github.com/HB9VQQ/ka9q-web</span></div>
+    <h4>DECODER WINDOWS</h4>
+    <table>
+      <tr><td>CW</td><td>Opens by itself in CWU and CWL</td></tr>
+      <tr><td>RTTY</td><td>Amateur radio 45 and 75 baud, weather service 50 baud. Switch on under Options</td></tr>
+      <tr><td>OLIVIA</td><td>Click an OLIVIA label in the spectrum</td></tr>
+      <tr><td>VarAC</td><td>Beacons and CQ calls of the last hour. Click a VarAC label or switch on under Options</td></tr>
+      <tr><td>DK0WCY</td><td>Aurora beacon with space weather, CW and RTTY in the CW window</td></tr>
+      <tr><td></td><td>Start the audio first: CW, RTTY and Olivia are decoded from it</td></tr>
+    </table>
+    <h4 class="help-pc">KEYBOARD</h4>
+    <table class="help-pc">
+      <tr><td>Space</td><td>Start / stop the audio</td></tr>
+      <tr><td>← / →</td><td>Tune by one step</td></tr>
+      <tr><td>Shift + ← / →</td><td>Tune while held, with Ctrl ten times faster</td></tr>
+      <tr><td>F</td><td>Spectrum fullscreen on / off</td></tr>
+    </table>
+    <h4 class="help-pc">KEYBOARD, ONLY WITH THE SPECTRUM IN FULLSCREEN (F)</h4>
+    <table class="help-pc">
+      <tr><td>Space</td><td>Pause / resume the spectrum</td></tr>
+      <tr><td>I / O</td><td>Zoom in / out</td></tr>
+      <tr><td>Z</td><td>Center on the tuned frequency</td></tr>
+      <tr><td>A</td><td>Autoscale</td></tr>
+      <tr><td>↑ / ↓</td><td>Move the trace up / down</td></tr>
+      <tr><td>S / W</td><td>Spectrum higher / lower</td></tr>
+      <tr><td>+ / −</td><td>More / less averaging</td></tr>
+      <tr><td>M</td><td>Max Hold</td></tr>
+      <tr><td>C</td><td>Next color scheme</td></tr>
+    </table>
+    <h4>AUDIO</h4>
+    <table>
+      <tr><td>RMN</td><td>RMNoise, AI noise reduction over the internet, needs an account there</td></tr>
+      <tr><td>Compress</td><td>Weak and strong signals equally loud</td></tr>
+      <tr><td>Notch</td><td>Removes steady whistles</td></tr>
+      <tr><td>NR</td><td>Gentle noise reduction for AM, SAM and SSB</td></tr>
+      <tr><td>EQ</td><td>Balances the tone automatically</td></tr>
+    </table>
+    <h4>DX SPOT COLORS</h4>
+    <p><span style="color:#00ffff">■ CW</span> <span style="color:#ffff00">■ SSB</span> <span style="color:#ff40ff">■ FT8 / FT4</span> <span style="color:#ff8800">■ RTTY</span> <span style="color:#a0a0a0">■ Other</span></p>
+    <p>ON AIR marks a DXpedition that is running now. Choose age, modes and spotter region below the controls.</p>
+    <p class="help-foot"><span id="sc-help-footer">rx888.hb9vqq.ch — HB9VQQ — github.com/HB9VQQ/ka9q-web</span></p>
   </div>
 </div>
 <!-- ── HB9VQQ BEGIN: rmnoise modal ── -->

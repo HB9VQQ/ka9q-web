@@ -427,11 +427,11 @@ function setSMeterMode(mode) {
   if (mode === 'analog') {
     aw.style.display = ''; dw.style.display = 'none';
     if (ba) { ba.style.background='#1a2a3a'; ba.style.color='#00d4c8'; ba.style.borderColor='#00d4c8'; }
-    if (bd) { bd.style.background='transparent'; bd.style.color='#2a4a5a'; bd.style.borderColor='#2a4a5a'; }
+    if (bd) { bd.style.background='transparent'; bd.style.color='#83a1b9'; bd.style.borderColor='#2a4a5a'; }
   } else {
     aw.style.display = 'none'; dw.style.display = '';
     if (bd) { bd.style.background='#1a2a3a'; bd.style.color='#00d4c8'; bd.style.borderColor='#00d4c8'; }
-    if (ba) { ba.style.background='transparent'; ba.style.color='#2a4a5a'; ba.style.borderColor='#2a4a5a'; }
+    if (ba) { ba.style.background='transparent'; ba.style.color='#83a1b9'; ba.style.borderColor='#2a4a5a'; }
   }
 }
 

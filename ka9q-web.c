@@ -63,6 +63,11 @@ struct session {
   bool audio_active;
   onion_websocket *ws;
   pthread_mutex_t ws_mutex;
+  int fd;                       // HB9VQQ: socket of ws, see ws_send()
+  bool dead;                    // given up, waiting for onion to close it
+  uint8_t *rest;                // rest of a message that did not fit into the socket buffer
+  size_t rest_len;
+  time_t last_sent;             // the socket last took data
   uint32_t ssrc;
   pthread_t poll_task;
   pthread_t spectrum_task;
@@ -157,6 +162,11 @@ bool run_with_realtime = false;
 // HB9VQQ: close a session after this many seconds without a tune/mode/zoom/audio command
 // (forgotten browser tabs, unattended recorders). -t <minutes>, 0 = never.
 static int idle_timeout = 240 * 60;
+// HB9VQQ: onion keeps one thread per open websocket. With its default of 8 threads the 9th connection got no
+// answer at all, not even radio.html. The threads above MAX_SESSIONS stay free for the pages.
+#define MAX_SESSIONS 24
+#define MAX_THREADS (MAX_SESSIONS + 8)
+#define STALL_TIMEOUT 15        // seconds until a client that takes no data is disconnected
 #define IDLE_CLOSE_CODE "\x0f\xa0"   // WebSocket close code 4000, the client shows a notice and does not reconnect
 
 void add_session(struct session *sp) {
@@ -185,6 +195,7 @@ void delete_session(struct session *sp) {
     sessions=sp->next;
   }
   nsessions--;
+  free(sp->rest);
 //fprintf(stderr,"%s: sp=%p ssrc=%d first=%p ws=%p nsessions=%d\n",__FUNCTION__,sp,sp->ssrc,sessions,sp->ws,nsessions);
   free(sp);
   pthread_mutex_unlock(&session_mutex);
@@ -224,6 +235,82 @@ static struct session *find_session_from_ssrc(int ssrc) {
     pthread_mutex_unlock(&session_mutex);
   }
   return sp;
+}
+
+// HB9VQQ: the socket of a request. onion has no call for it, so look for the one with the client's address.
+static int request_fd(onion_request *req) {
+  socklen_t client_len = 0;
+  struct sockaddr_storage *client = onion_request_get_sockadd_storage(req,&client_len);
+  for (int fd = 3; client && fd < 1024; fd++) {
+    struct sockaddr_storage peer;
+    socklen_t len = sizeof(peer);
+    if (getpeername(fd,(struct sockaddr *)&peer,&len) == 0 && len <= sizeof(peer) && memcmp(&peer,client,len) == 0)
+      return fd;
+  }
+  return -1;
+}
+
+// HB9VQQ: send a message to a client without ever waiting for it. onion_websocket_write() blocks when the socket
+// buffer is full, and because session_mutex is held, one client that had stopped reading (laptop asleep, lost
+// mobile connection) silenced all others. What does not fit is dropped, a message that was sent in part is
+// finished first.
+// The caller holds ws_mutex.
+static void ws_send_locked(struct session *sp, onion_websocket_opcode opcode, void const *data, size_t len) {
+  ssize_t sent = 0;
+  if (!sp->dead && sp->rest_len > 0) {
+    sent = send(sp->fd,sp->rest,sp->rest_len,MSG_DONTWAIT | MSG_NOSIGNAL);
+    if (sent > 0) {
+      sp->last_sent = time(NULL);
+      sp->rest_len -= sent;
+      memmove(sp->rest,sp->rest + sent,sp->rest_len);
+    }
+  }
+  if (!sp->dead && sp->rest_len == 0) {
+    uint8_t head[10] = { 0x80 | opcode };       // whole message in one frame, not masked
+    int head_len = 2;
+    if (len < 126)
+      head[1] = len;
+    else {
+      int const n = len < 65536 ? 2 : 8;
+      head[1] = n == 2 ? 126 : 127;
+      for (int i = 0; i < n; i++)
+        head[2 + i] = (uint64_t)len >> 8 * (n - 1 - i);
+      head_len += n;
+    }
+    struct iovec iov[2] = { { head, head_len }, { (void *)data, len } };
+    struct msghdr msg = { .msg_iov = iov, .msg_iovlen = 2 };
+    size_t const total = head_len + len;
+    sent = sendmsg(sp->fd,&msg,MSG_DONTWAIT | MSG_NOSIGNAL);
+    if (sent > 0) {
+      sp->last_sent = time(NULL);
+      if (sent < total) {
+        uint8_t *frame = malloc(total);
+        if (frame == NULL) {
+          sp->dead = true;
+        } else {
+          memcpy(frame,head,head_len);
+          memcpy(frame + head_len,data,len);
+          sp->rest_len = total - sent;
+          memmove(frame,frame + sent,sp->rest_len);
+          free(sp->rest);
+          sp->rest = frame;
+        }
+      }
+    }
+  }
+  bool const failed = sent < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR;
+  if (!sp->dead && (failed || time(NULL) - sp->last_sent >= STALL_TIMEOUT)) {
+    fprintf(stderr,"%s: SSRC=%u %s %s, closing\n",__FUNCTION__,sp->ssrc,sp->client,failed ? strerror(errno) : "takes no data");
+    sp->dead = true;
+  }
+  if (sp->dead)
+    shutdown(sp->fd,SHUT_RDWR);                 // the thread of this websocket notices it and cleans up
+}
+
+static void ws_send(struct session *sp, onion_websocket_opcode opcode, void const *data, size_t len) {
+  pthread_mutex_lock(&sp->ws_mutex);
+  ws_send_locked(sp,opcode,data,len);
+  pthread_mutex_unlock(&sp->ws_mutex);
 }
 
 void websocket_closed(struct session *sp) {
@@ -365,13 +452,7 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
       case 's':
         char *temp=malloc(16);
         sprintf(temp,"S:%d",sp->ssrc);
-        pthread_mutex_lock(&sp->ws_mutex);
-        onion_websocket_set_opcode(sp->ws,OWS_TEXT);
-        int r=onion_websocket_write(sp->ws,temp,strlen(temp));
-        if(r!=strlen(temp)) {
-          fprintf(stderr,"%s: S: response failed: %d\n",__FUNCTION__,r);
-        }
-        pthread_mutex_unlock(&sp->ws_mutex);
+        ws_send(sp,OWS_TEXT,temp,strlen(temp));
         free(temp);
         // client is ready - start spectrum thread
         // HB9VQQ: only once per session; every further "S:" used to start another thread
@@ -460,10 +541,7 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
           int table_size = sizeof(zoom_table) / sizeof(zoom_table[0]);
           char response[16];
           snprintf(response, sizeof(response), "ZSIZE:%d", table_size);
-          pthread_mutex_lock(&sp->ws_mutex);
-          onion_websocket_set_opcode(sp->ws, OWS_TEXT);
-          onion_websocket_write(sp->ws, response, strlen(response));
-          pthread_mutex_unlock(&sp->ws_mutex);
+          ws_send(sp,OWS_TEXT,response,strlen(response));
         } else {
           char *end_ptr;
           long int zoom_level = strtol(&tmp[2],&end_ptr,10);
@@ -536,6 +614,7 @@ int main(int argc,char **argv) {
   pthread_mutex_init(&session_mutex,NULL);
   init_connections(mcast);
   onion *o = onion_new(O_THREADED | O_NO_SIGTERM);
+  onion_set_max_threads(o, MAX_THREADS);
   onion_url *urls=onion_root_url(o);
   onion_set_port(o, port);
   onion_set_hostname(o, "::");
@@ -709,6 +788,12 @@ onion_connection_status qrz(void *data, onion_request * req,
 
 onion_connection_status home(void *data, onion_request * req,
                                           onion_response * res) {
+  if (nsessions >= MAX_SESSIONS && onion_request_get_header(req, "Upgrade")) {
+    fprintf(stderr,"%s: %d sessions, no more accepted\n",__FUNCTION__,nsessions);
+    onion_response_set_code(res, 503);
+    onion_response_write0(res, "all receivers in use");
+    return OCS_PROCESSED;
+  }
   onion_websocket *ws = onion_websocket_new(req, res);
   //fprintf(stderr,"%s: ws=%p\n",__FUNCTION__,ws);
   if(ws==NULL) {
@@ -761,6 +846,8 @@ onion_connection_status home(void *data, onion_request * req,
   strlcpy(sp->client, real_ip ? real_ip : onion_request_get_client_description(req), sizeof(sp->client));
   sp->start = time(NULL);
   sp->last_activity = sp->start;
+  sp->last_sent = sp->start;
+  sp->fd = request_fd(req);
   pthread_mutex_init(&sp->ws_mutex,NULL);
   pthread_mutex_init(&sp->spectrum_mutex,NULL);
   add_session(sp);
@@ -822,13 +909,7 @@ static void *audio_thread(void *arg) {
     if(sp!=NULL) {
       if(sp->audio_active) {
         //fprintf(stderr,"forward RTP: ws=%p ssrc=%d\n",sp->ws,pkt->rtp.ssrc);
-        pthread_mutex_lock(&sp->ws_mutex);
-        onion_websocket_set_opcode(sp->ws,OWS_BINARY);
-        int r=onion_websocket_write(sp->ws,(const char *)(pkt->content),size);
-        pthread_mutex_unlock(&sp->ws_mutex);
-        if(r<=0) {
-          fprintf(stderr,"%s: write failed: %d\n",__FUNCTION__,r);
-        }
+        ws_send(sp,OWS_BINARY,pkt->content,size);
       }
       pthread_mutex_unlock(&session_mutex);
     }  // not found
@@ -1257,7 +1338,7 @@ void *spectrum_thread(void *arg) {
         && pthread_mutex_trylock(&sp->ws_mutex) == 0) {
       fprintf(stderr,"%s: SSRC=%u %s idle for %d min, closing\n",__FUNCTION__,sp->ssrc,sp->client,idle_timeout/60);
       sp->audio_active = false;
-      onion_websocket_close(sp->ws, IDLE_CLOSE_CODE);
+      ws_send_locked(sp,OWS_CONNECTION_CLOSE,IDLE_CLOSE_CODE,2);
       sp->idle_closed = true;
       pthread_mutex_unlock(&sp->ws_mutex);
     }
@@ -1494,13 +1575,7 @@ void *ctrl_thread(void *arg) {
           }
 
           // send the spectrum data to the client
-          pthread_mutex_lock(&sp->ws_mutex);
-          onion_websocket_set_opcode(sp->ws,OWS_BINARY);
-          int r=onion_websocket_write(sp->ws,(char *)output_buffer,size);
-          if(r<=0) {
-            fprintf(stderr,"%s: write failed: %d(size=%d)\n",__FUNCTION__,r,size);
-          }
-          pthread_mutex_unlock(&sp->ws_mutex);
+          ws_send(sp,OWS_BINARY,output_buffer,size);
           pthread_mutex_unlock(&session_mutex);
         }
       } else {
@@ -1551,14 +1626,8 @@ void *ctrl_thread(void *arg) {
             else
               encode_string(&bp,DESCRIPTION,Frontend.description,strlen(Frontend.description));
           }
-          pthread_mutex_lock(&sp->ws_mutex);
-          onion_websocket_set_opcode(sp->ws,OWS_BINARY);
           int size=(uint8_t*)bp-&output_buffer[0];
-          int r=onion_websocket_write(sp->ws,(char *)output_buffer,size);
-          if(r<=0) {
-            fprintf(stderr,"%s: write failed: %d\n",__FUNCTION__,r);
-          }
-          pthread_mutex_unlock(&sp->ws_mutex);
+          ws_send(sp,OWS_BINARY,output_buffer,size);
           pthread_mutex_unlock(&session_mutex);
         }
       }

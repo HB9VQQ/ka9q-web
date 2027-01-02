@@ -381,6 +381,10 @@ body::before {
   text-transform:uppercase; color:var(--txt-dim); margin-bottom:1px;
 }
 .crow { display:flex; align-items:center; gap:5px }
+.tools-grid { display:grid; grid-template-columns:repeat(3, auto); justify-content:start; align-items:stretch }
+.tools-grid .cbtn { padding:3px 8px }
+/* compass.js hides Beam for antennas without a rotator: Full then fills the second row */
+#compass-btn[style*="none"] ~ #fullscreen-btn { grid-column:span 2 }
 
 input[type=range] {
   -webkit-appearance:none; height:3px; border-radius:2px;
@@ -582,7 +586,7 @@ input[type=range]::-webkit-slider-thumb {
 ─────────────────────────────────────────── */
 #more-btn { display:none }
 /* Laptop: narrower gaps and sliders, so that the last group (Options ...) still fits */
-@media (max-width:1560px) {
+@media (max-width:1600px) {
   :root { --fs-lbl:10px }
   .cg { padding:6px 8px }
   .fs { padding:0 8px }
@@ -592,10 +596,10 @@ input[type=range]::-webkit-slider-thumb {
   #ctrl-strip #audio_button { min-width:84px !important }
 }
 /* Still narrower: the frequency strip scrolls sideways like the one below it */
-@media (max-width:1300px) {
+@media (max-width:1365px) {
   #freq-strip { overflow-x:auto }
   .cg { padding:6px 5px }
-  #ctrl-strip input[type=range] { width:44px !important }
+  #ctrl-strip input[type=range] { width:38px !important }
 }
 /* Phone held sideways */
 @media (max-height:480px) { #hdr, #stat-bar, #smeter-float, #s-meter-option { display:none !important } }
@@ -897,22 +901,15 @@ input[type=range]::-webkit-slider-thumb {
 
   <div class="cg cg-tools">
     <div class="cg-title">Tools</div>
-    <div class="crow">
+    <div class="crow tools-grid">
       <button class="cbtn purple" id="OptionsButton" title="Additional options">⚙ Options</button>
-      <!-- ── HB9VQQ BEGIN: compass button ── -->
-      <button id="compass-btn" class="cbtn" title="Beam direction compass"
-              style="background:#2d5a27;padding:3px 8px">🧭 Beam</button>
-      <!-- ── HB9VQQ END: compass button ── -->
-      <!-- ── HB9VQQ BEGIN: share button ── -->
-      <button id="share-btn" class="cbtn phone-more" title="Copy shareable link with current frequency, mode, center and zoom"
-              onclick="shareLink()" style="padding:3px 8px">🔗 Share</button>
-      <!-- ── HB9VQQ END: share button ── -->
-    </div>
-    <div class="crow" style="gap:5px">
-      <button class="cbtn" onclick="document.getElementById('help-modal').style.display='flex'" title="Help" style="padding:3px 8px">? Help</button>
-      <button class="cbtn" id="memories-btn" title="Save and recall frequencies" style="padding:3px 8px">★ Memories</button>
-      <button class="cbtn" id="fullscreen-btn" style="padding:3px 7px" title="Toggle fullscreen (or press F)"
-              onclick="togglePageFullscreen()">⛶</button>
+      <button class="cbtn" id="memories-btn" title="Save and recall frequencies">★ Memories</button>
+      <button class="cbtn" id="compass-btn" title="Beam direction compass" style="background:#2d5a27">🧭 Beam</button>
+      <button class="cbtn phone-more" id="share-btn" title="Copy shareable link with current frequency, mode, center and zoom"
+              onclick="shareLink()">🔗 Share</button>
+      <button class="cbtn" onclick="document.getElementById('help-modal').style.display='flex'" title="Help">? Help</button>
+      <button class="cbtn" id="fullscreen-btn" title="Whole page in fullscreen. F: only the spectrum"
+              onclick="togglePageFullscreen()">⛶ Full</button>
       <button class="cbtn" id="more-btn" title="Show or hide filter, spectrum, waterfall and audio settings" onclick="this.textContent = document.getElementById('app').classList.toggle('more') ? 'Less ▴' : 'More ▾'">More ▾</button>
     </div>
   </div>

@@ -43,7 +43,7 @@
 * Mode auto-switching by frequency: on the amateur bands by band plan (IARU Region 1: CWU in the CW segments, LSB/USB for phone, USB for digital), also when tuning by click, drag, wheel or keys; a mode chosen by hand stays until the next segment. Elsewhere LSB below 10 MHz, USB above, AM for broadcast. Option "Switch Modes by Frequency"
 * Changing from another mode to LSB or USB sets the step to 100 Hz; a step chosen by hand in SSB stays. On the amateur bands the frequency also moves up to the next full kHz (not for typed frequencies, memories, spots and share links)
 * Options dialog in groups (windows, tuning, spectrum and waterfall, broadcast stations); data export and maintenance folded away
-* Phone layout (portrait, up to 760 px wide): large controls in rows, the less used ones behind a **More** button, swipe to pan and pinch to zoom in the spectrum. Up to 1560 px wide the control strip is narrower, so that it fits on a laptop
+* Phone layout (portrait, up to 760 px wide): large controls in rows, the less used ones behind a **More** button, swipe to pan and pinch to zoom in the spectrum. Up to 1600 px wide the control strip is narrower, so that it fits on a laptop
 * Frequency input Enter-to-tune support
 * **Frequency memories** (`memories-panel.js`) — button **★ Memories**: save up to 50 frequencies with mode and name, click to tune, export and import as a file. Stored in the visitor's browser, same format as upstream
 * Resizable spectrum/waterfall with live DX overlay tracking

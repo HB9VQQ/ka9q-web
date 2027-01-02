@@ -403,6 +403,17 @@ input[type=range]::-webkit-slider-thumb {
   text-transform:uppercase; color:var(--teal-dim); white-space:nowrap;
 }
 
+/* Mode of the spots: button with a list to tick, SpotModeMenu in dx-cluster.js */
+#dx-mode-sel::after { content:'\25BE'; margin-left:6px; color:var(--txt) }
+#dx-mode-menu {
+  position:fixed; z-index:600; padding:5px 0; background:var(--ink2); border:1px solid var(--teal-dim);
+  border-radius:4px; box-shadow:0 4px 24px rgba(0,0,0,0.7); color:var(--txt); font:11px var(--f-mono); user-select:none;
+}
+#dx-mode-menu label { display:flex; align-items:center; gap:7px; padding:4px 14px 4px 10px; cursor:pointer }
+#dx-mode-menu label:hover { background:rgba(0,212,200,0.12) }
+#dx-mode-menu label:first-child { border-bottom:1px solid var(--rule2); margin-bottom:3px; padding-bottom:6px }
+#dx-mode-menu input { margin:0; accent-color:var(--teal) }
+
 /* Toggle */
 .dx-toggle {
   display:flex; align-items:center; gap:6px;
@@ -805,10 +816,8 @@ input[type=range]::-webkit-slider-thumb {
       <option>15 min</option><option selected>30 min</option><option>60 min</option>
     </select>
     <span class="dxg-lbl" style="margin-left:4px">Mode</span>
-    <select class="sel" id="dx-mode-sel" style="font-size:10px">
-      <option selected>All</option><option>CW</option><option>SSB</option>
-      <option>FT8</option><option>FT4</option><option>RTTY</option>
-    </select>
+    <button type="button" class="sel" id="dx-mode-sel" style="font-size:10px" value="All"
+            title="Modes of the spots, several can be chosen">All</button>
     <span class="dxg-lbl" style="margin-left:4px">Spotter Region</span>
     <select class="sel" id="dx-region-sel" style="font-size:10px">
       <option selected>All</option><option>EU</option><option>NA</option>

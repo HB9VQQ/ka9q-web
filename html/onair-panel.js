@@ -67,12 +67,12 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
   // Newest spot per DXpedition, band and mode, with the filters of the DX strip; newest first
   _spots() {
     const { dxpeditions, spotterRegion } = this._cluster;
-    const mode = this._overlay.modeFilter, newest = new Map();
+    const newest = new Map();
     for (const s of this._cluster.recent()) {
       const time = Date.parse(s.time);
       if (!dxpeditions?.find(s.dx_call) || !this._receivable(s)) continue;
       if (spotterRegion !== 'All' && s._continent !== spotterRegion) continue;
-      if (mode !== 'ALL' && s.mode !== mode) continue;
+      if (!this._overlay.showsMode(s.mode)) continue;
       const key = `${s.dx_call}|${Math.floor(s.frequency / 1000)}|${s.mode}`;
       if (!newest.has(key) || time > Date.parse(newest.get(key).time)) newest.set(key, s);
     }
@@ -83,7 +83,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
   update() {
     this._applyVisible();
     if (this._el.hidden) return;
-    const spots = this._spots(), region = this._cluster.spotterRegion, mode = this._overlay.modeFilter;
+    const spots = this._spots(), region = this._cluster.spotterRegion, mode = [...this._overlay.modeFilter || []].join(', ');
     const cells = spots.map(s => {
       const min = Math.max(0, Math.round((Date.now() - Date.parse(s.time)) / 60000));
       return [s.dx_call, this._cluster.dxpeditions.find(s.dx_call).entity || '', String(s.frequency),
@@ -107,7 +107,7 @@ window.OnAirPanel = class OnAirPanel extends FloatingWindow {
     }));
     this._el.querySelector('.oap-count').textContent = spots.length;
     this._el.querySelector('.oap-empty').hidden = spots.length > 0;
-    const active = [region !== 'All' && 'Spotters: ' + region, mode !== 'ALL' && 'Mode: ' + mode].filter(Boolean);
+    const active = [region !== 'All' && 'Spotters: ' + region, mode && 'Mode: ' + mode].filter(Boolean);
     this._el.querySelector('.oap-filter').textContent = active.length ? 'Filter: ' + active.join(', ') : '';
   }
 

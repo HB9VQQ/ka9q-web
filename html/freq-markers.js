@@ -8,7 +8,8 @@
 // Sources: IARU Region 1 HF band plan 2020 (image, QRP, digital voice, emergency, beacons),
 // sigidwiki.com (WSPR, JS8) and the usual WSJT-X dial frequencies (FT8, FT4);
 // VarAC: published calling frequency list (17 m: some lists say 18107); Olivia: the
-// suggested calling frequencies of oliviadigitalmode.org (July 2023) without Region 2 and 10142.5 (16/1000).
+// suggested calling frequencies of oliviadigitalmode.org (July 2023) without Region 2 and 10142.5 (16/1000);
+// DK0WCY: cq.sk/en/majak-dk0wcy.
 
 // Order = priority when there is no room for all labels. offset and width in kHz: where the
 // signals are, seen from the dial frequency (mirrored in LSB); width 0 = a single frequency.
@@ -35,6 +36,9 @@ const FREQ_MARKERS = [
     khz: [14106] },
   { label: 'NCDXF', name: 'NCDXF/IARU beacons', mode: 'cwu', width: 0, color: '#60ff90',
     khz: [14100, 18110, 21150, 24930, 28200] },
+  // 30 m: all day, 80 m: only some hours of the day
+  { label: 'DK0WCY', name: 'DK0WCY aurora beacon, space weather in CW', mode: 'cwu', width: 0, color: '#60ff90',
+    khz: [3579, 10144] },
   { label: 'CW QRP', name: 'CW QRP (low power)', mode: 'cwu', width: 0, color: '#40e0e0',
     khz: [1836, 3560, 7030, 10116, 14060, 18086, 21060, 24906, 28060] },
   { label: 'SSB QRP', name: 'SSB QRP (low power)', mode: 'ssb', width: 0, color: '#e8e060',

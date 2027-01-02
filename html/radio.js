@@ -699,7 +699,8 @@
           setDefaultSettings(); 
         }
         // HB9VQQ: keep the restored mode
-        if (DigitalTune.active) noteLabelMode(spectrum.frequency, document.getElementById('mode').value);
+        const onLabel = FREQ_MARKERS.some(m => m.mode === document.getElementById('mode').value && m.khz.includes(spectrum.frequency / 1000));
+        if (DigitalTune.active || onLabel) noteLabelMode(spectrum.frequency, document.getElementById('mode').value, null);
         else noteModeSegment(spectrum.frequency);
         noteModeForStep(document.getElementById('mode').value); // HB9VQQ: and the restored step
         spectrum.radio_pointer = this;
@@ -1130,8 +1131,11 @@
     function noteModeSegment(hz) { _modeSegment = modeSegment(hz); }
 
     // After a label in the spectrum (e.g. VarAC on 7105 kHz: USB in the LSB segment): a mode that
-    // differs from the band plan belongs to this frequency only, the next tuning step switches back.
-    function noteLabelMode(hz, mode) {
+    // differs from the band plan belongs to this frequency only, the next tuning step switches back: to the
+    // mode of the band plan, or outside the amateur bands to the one before the label.
+    let _modeBeforeLabel = null;
+    function noteLabelMode(hz, mode, before = document.getElementById('mode').value) {
+        if (_modeSegment !== 'label') _modeBeforeLabel = before;
         noteModeSegment(hz);
         if (_modeSegment && mode !== amateurMode(hz)) _modeSegment = 'label';
     }
@@ -1140,8 +1144,9 @@
     function autoModeOnTune(hz, exact = false) {
         const before = _modeSegment;
         noteModeSegment(hz);
-        if (!switchModesByFrequency || !_modeSegment || _modeSegment === before) return;
-        const mode = amateurMode(hz);
+        const byPlan = switchModesByFrequency && _modeSegment;
+        if (_modeSegment === before || !(byPlan || before === 'label')) return;
+        const mode = byPlan ? amateurMode(hz) : _modeBeforeLabel || (hz < 10000000 ? 'lsb' : 'usb');
         if (document.getElementById('mode').value !== mode) (exact ? setMode : setModeAndRoundUp)(mode);
     }
     // ── HB9VQQ END: mode by band plan ──

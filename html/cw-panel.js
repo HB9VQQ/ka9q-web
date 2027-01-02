@@ -3,12 +3,14 @@
 // it is switched on again under Options. The decoding runs in cw-decoder-worker.js, which is
 // loaded (16 MB) only when the window is shown for the first time.
 // On labels with `rtty` in freq-markers.js (DK0WCY) it listens for RTTY too and shows that while it lasts.
+// A click on such a label always opens it; leaving the frequency closes it again, unless it was open before.
 
 window.CwPanel = class CwPanel extends FloatingWindow {
   constructor() {
     super();
     this._posKey = 'cw_panel_pos';
     this._worker = null; this._lastAudio = 0; this._tuned = null; this._state = '';
+    this._label = 0; this._away = false;            // see openFor()
     this._rtty = new RttyDecoding(d => this._showRtty(d)); this._inRtty = false;
     this._build();
     this._checkbox = document.getElementById('ckCwPanel');
@@ -40,14 +42,28 @@ window.CwPanel = class CwPanel extends FloatingWindow {
 
   setOn(on) {
     this._on = on;
+    this._label = 0; this._away = false;
     if (this._checkbox) this._checkbox.checked = on;
     localStorage.setItem('cw_panel', on ? '1' : '0');
     this.update();
   }
 
+  // Click on a label: open until another frequency is tuned. hz: already tuned
+  openFor(hz) {
+    if (!this._label) this._before = !this._el.hidden;
+    this._label = hz;
+    this.update();
+  }
+
   update() {
-    const mode = document.getElementById('mode').value;
-    const show = this._on && (mode === 'cwu' || mode === 'cwl');
+    const mode = document.getElementById('mode').value, cw = mode === 'cwu' || mode === 'cwl';
+    // not while (re)connecting: the frequency is the default of the new session then
+    if (this._label && window._wsSynced && (!cw || Math.abs(spectrum.frequency - this._label) > 200)) {
+      this._label = 0;
+      this._away = !this._before;
+    }
+    if (!cw) this._away = false;                    // opens by itself the next time CW is chosen
+    const show = cw && (!!this._label || (this._on && !this._away));
     if (show === this._el.hidden) {
       this._el.hidden = !show;
       if (show) { this._restorePosition(); this._start(); }

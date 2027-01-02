@@ -299,6 +299,7 @@ spectrum.canvas.addEventListener('click', e => {
       else saveSettings();
       if (marker.label === 'VarAC') varacPanel.setOn(true);
       if (marker.label === 'OLIVIA') oliviaPanel.open(hz);
+      if (marker.rtty) window._cwPanel.openFor(hz);
       return;
     }
     const spot   = dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y);

@@ -88,7 +88,8 @@ struct session {
   int zoom_index;
   char requested_preset[32];
   time_t start;                 // connect time, for /users
-  time_t last_activity;         // HB9VQQ: last tune/mode/zoom/audio command, for the idle timeout
+  time_t last_activity;         // HB9VQQ: last command of the user, for the idle timeout
+  bool idle_warned;             // HB9VQQ: the page shows "Still listening?"
   bool idle_closed;             // HB9VQQ: idle close frame already sent
   float bins_min_db;
   float bins_max_db;
@@ -159,9 +160,11 @@ static struct session *sessions=NULL;
 
 char const *description_override=0;
 bool run_with_realtime = false;
-// HB9VQQ: close a session after this many seconds without a tune/mode/zoom/audio command
-// (forgotten browser tabs, unattended recorders). -t <minutes>, 0 = never.
-static int idle_timeout = 240 * 60;
+// HB9VQQ: close a session after this many seconds without a command of the user (tune, mode, zoom, filter,
+// audio, or "K:" for any other click or key on the page): forgotten browser tabs, unattended recorders.
+// The page asks "Still listening?" IDLE_WARNING seconds before. -t <minutes>, 0 = never.
+static int idle_timeout = 60 * 60;
+#define IDLE_WARNING 300
 // HB9VQQ: onion keeps one thread per open websocket. With its default of 8 threads the 9th connection got no
 // answer at all, not even radio.html. The threads above MAX_SESSIONS stay free for the pages.
 #define MAX_SESSIONS 24
@@ -443,8 +446,12 @@ onion_connection_status websocket_cb(void *data, onion_websocket * ws,
   // HB9VQQ: an empty message or one made only of ':' gives token==NULL -> strlen(NULL) crashed the server
   if(token != NULL && strlen(token)==1) {
     switch(*token) {
-      case 'A': case 'a': case 'F': case 'f': case 'M': case 'm': case 'Z': case 'z':
+      case 'A': case 'a': case 'E': case 'e': case 'F': case 'f': case 'K': case 'M': case 'm': case 'Z': case 'z':
         sp->last_activity = time(NULL); // HB9VQQ: user activity, see idle_timeout
+        if (sp->idle_warned) {
+          sp->idle_warned = false;
+          ws_send(sp,OWS_TEXT,"IDLE:0",6);      // takes the question away
+        }
         break;
     }
     switch(*token) {
@@ -603,7 +610,7 @@ int main(int argc,char **argv) {
         case 'h':
         default:
           fprintf(stderr,"Usage: %s\n",App_path);
-          fprintf(stderr,"       %s [-d directory] [-p port] [-m mcast_address] [-n radio description] [-r] [-t idle_minutes (0=off, default 240)]\n",App_path);
+          fprintf(stderr,"       %s [-d directory] [-p port] [-m mcast_address] [-n radio description] [-r] [-t idle_minutes (0=off, default 60)]\n",App_path);
           exit(EX_USAGE);
           break;
       }
@@ -1334,10 +1341,22 @@ void *spectrum_thread(void *arg) {
   //fprintf(stderr,"%s: %d\n",__FUNCTION__,sp->ssrc);
   while(sp->spectrum_active) {
     // HB9VQQ: idle timeout. trylock: websocket_closed() holds ws_mutex while it joins this thread.
+    int const idle_warning = idle_timeout / 2 < IDLE_WARNING ? idle_timeout / 2 : IDLE_WARNING;
+    if (idle_timeout > 0 && !sp->idle_closed && !sp->idle_warned
+        && time(NULL) - sp->last_activity >= idle_timeout - idle_warning && pthread_mutex_trylock(&sp->ws_mutex) == 0) {
+      char text[32];
+      snprintf(text,sizeof(text),"IDLE:%d",idle_warning);
+      sp->idle_warned = true;
+      ws_send_locked(sp,OWS_TEXT,text,strlen(text));
+      pthread_mutex_unlock(&sp->ws_mutex);
+    }
     if (idle_timeout > 0 && !sp->idle_closed && time(NULL) - sp->last_activity >= idle_timeout
         && pthread_mutex_trylock(&sp->ws_mutex) == 0) {
       fprintf(stderr,"%s: SSRC=%u %s idle for %d min, closing\n",__FUNCTION__,sp->ssrc,sp->client,idle_timeout/60);
       sp->audio_active = false;
+      // onion answers the browser's close frame with a second one. Chrome then reports code 1006 instead of 4000,
+      // and the page reconnected at once. So say it in a message first.
+      ws_send_locked(sp,OWS_TEXT,"IDLE:CLOSED",11);
       ws_send_locked(sp,OWS_CONNECTION_CLOSE,IDLE_CLOSE_CODE,2);
       sp->idle_closed = true;
       pthread_mutex_unlock(&sp->ws_mutex);

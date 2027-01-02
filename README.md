@@ -33,6 +33,7 @@
 
 * **`listen_mcast()` 2-arg adaptation** — upstream scottnewell/ka9q-radio uses a 2-argument `listen_mcast()` signature; the first `NULL` source-specific argument is removed from both call sites
 * **`Z:SIZE` zoom table handler** — responds to `Z:SIZE` WebSocket command with `ZSIZE:<n>`, enabling the JS zoom slider to set its max range dynamically from the server's zoom table
+* **Idle timeout** — a listener who has not clicked or pressed anything for 55 minutes is asked "Still listening?" and disconnected after 60. `-t <minutes>` changes the time, `-t 0` turns it off
 
 ### Dark theme UI (`radio.html`)
 

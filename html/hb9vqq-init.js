@@ -88,7 +88,9 @@ function setSolPill(label, value, cssClass) {
     const x = e.clientX - rect.left, y = e.clientY - rect.top;
     const spot = e.buttons ? null : dxOverlay.onAirAtPoint(x, y) || dxOverlay.labelAtPoint(x, y);
     const marker = e.buttons || spot ? null : freqMarkers.atPoint(x, y);
+    const station = e.buttons || spot ? null : window._bclOverlay?.atPoint(x, y);
     if (spot) onAirInfo.show(spot, e.clientX, e.clientY);
+    else if (station) onAirInfo.showLines(station, _bclOverlay.info(station), e.clientX, e.clientY);
     else if (marker?.link) onAirInfo.showMarker(marker, e.clientX, e.clientY);
     else onAirInfo.hideSoon();
   });
@@ -315,7 +317,8 @@ function setSolPill(label, value, cssClass) {
 spectrum.clickTarget = e => !_tuneDragged && targetAt(e);
 function targetAt(e) {
     const rect = spectrum.canvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
-    return !!(freqMarkers.atPoint(x, y) || dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y));
+    return !!(freqMarkers.atPoint(x, y) || dxOverlay.onAirAtPoint(x, y) || dxOverlay.spotAtPoint(x, y) ||
+      window._bclOverlay?.atPoint(x, y));
 }
 spectrum.canvas.addEventListener('click', e => {
     if (_tuneDragged) return;
@@ -344,6 +347,17 @@ spectrum.canvas.addEventListener('click', e => {
       if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + (hz / 1000).toFixed(3)); // HB9VQQ: not while reconnecting
       spectrum.setFrequency(hz);
       autoModeOnTune(hz, true);   // the spot's own frequency
+      return;
+    }
+    // Broadcast station: AM, unless SAM is already chosen
+    const station = window._bclOverlay?.atPoint(x, y);
+    if (station && !spectrum.cursor_active) {
+      document.getElementById('freq').value = station.f.toFixed(3);
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send('F:' + station.f.toFixed(3));
+      spectrum.setFrequency(station.f * 1000);
+      noteModeSegment(station.f * 1000);
+      if (!['am', 'sam'].includes(document.getElementById('mode').value)) setMode('am');
+      else saveSettings();
     }
   });
 // ── HB9VQQ END: click-to-tune: DX spot click tunes radio ──

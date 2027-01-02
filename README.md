@@ -106,10 +106,10 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * **AM mode auto-switch** — selecting any broadcast band automatically sets AM demodulation
 * **BCL station overlay** (`bcl-overlay.js`) — amber dashed lines with station names on the spectrum waterfall:
   * Always on, filtered to visible frequency range
-  * Multiple stations sharing a frequency stacked vertically above the line
-  * 4-tier varying line heights (deterministic by frequency hash — visually varied)
-  * Labels suppressed when too crowded; shown in full when zoomed in
-  * 14-character name truncation
+  * Three or four names per frequency, the likely ones first (on the air now, then the nearest country); `+5` counts the rest, grey = off the air now
+  * Mouse over a label: all stations with country, language and times; click: tune (AM, or SAM if already chosen)
+  * On LW and MW stations in countries more than 5000 km from the receiver (`locator` in `station-config.js`) are left out, Options: "Distant stations on LW and MW"
+  * Varying line heights, labels shortened or left out when too crowded
 * **EiBi + AOKI dual database** — ~6700 unique stations merged from both sources
 * **Local overrides** (`bcl_local.json`) — for stations missing from both databases
 * **User-selectable database** via Options dialog: EiBi only / AOKI only / merged

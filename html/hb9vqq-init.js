@@ -100,6 +100,7 @@ function setSolPill(label, value, cssClass) {
 
   // HB9VQQ: CW decoder window, shown in CWU and CWL (Options)
   window._cwPanel = new CwPanel();
+  window._rttyPanel = new RttyPanel();
 
   // HB9VQQ: VarAC stations decoded on the server (Options)
   const varacPanel = new VaracPanel();

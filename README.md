@@ -140,6 +140,12 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * The model and its runtime (16 MB) are loaded only when the window is shown for the first time
 * Uses the [DeepCW](https://github.com/e04/deepcw-engine) model and ONNX Runtime Web, both MIT License, see `html/cw-licenses.txt`
 
+### RTTY decoder (`rtty-panel.js`, `rtty-decoder-worker.js`)
+
+* Window with the decoded text, switched on and off with "RTTY Decoder Window" under Options, off by default. It works in any mode: both tones only have to be in the filter, e.g. in USB tuned 1.5 kHz below the signal
+* Nothing to set: it finds the tones, the direction and the variant by itself (45.45 and 75 baud with 170 Hz shift, 50 baud with 450 Hz shift as used by the German weather service DWD). With several signals in the filter it takes the strongest. Text starts after about 3 seconds of signal, including those seconds; the window stays empty on noise and Morse
+* On the frequencies of the beacon DK0WCY (10144 and 3579 kHz) the CW window listens for RTTY too and switches by itself, because the beacon sends its report in both
+
 ### Olivia decoder (`olivia-panel.js`, `olivia-decoder-worker.js`)
 
 A click on an OLIVIA label in the spectrum tunes there and opens a window with the decoded text. The decoder runs in the visitor's browser and only while the window is open; leaving the frequency closes it. *Auto* tries 8/250, 8/500, 16/500, 32/1000, 4/250, 4/125 and 16/1000 at once, or pick one. A signal may be up to 150 Hz off. Text comes in blocks, 2 to 6 seconds late at 8/250. Only text that clearly stands out of the noise is shown, so the window stays empty on a free frequency. Olivia was created by Pawel Jalocha, SP9VRC; the decoder follows his modem as found in fldigi and was checked against it: same error rate in steady noise down to -15 dB (noise in 2500 Hz, 8/250), some more gaps in deep fading.
@@ -273,7 +279,7 @@ ExecStart=/usr/local/bin/dx-cluster-bridge.py \
 | `html/dx-cluster.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/dxcc.js` | `/usr/local/share/ka9q-web/html/` |
 | `html/onair-panel.js` | `/usr/local/share/ka9q-web/html/` |
-| `html/floating-window.js`, `html/cw-*`, `html/olivia-*` | `/usr/local/share/ka9q-web/html/` |
+| `html/floating-window.js`, `html/cw-*`, `html/rtty-*`, `html/olivia-*` | `/usr/local/share/ka9q-web/html/` |
 | `html/bcl-overlay.js` | `/usr/local/share/ka9q-web/html/` |
 | `dx-cluster-bridge.py` | `/usr/local/bin/` |
 | `dx-cluster-bridge.service` | `/etc/systemd/system/` |

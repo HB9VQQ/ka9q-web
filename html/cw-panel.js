@@ -2,12 +2,14 @@
 // CW decoder window. Opens by itself in the modes CWU and CWL; once closed it stays closed until
 // it is switched on again under Options. The decoding runs in cw-decoder-worker.js, which is
 // loaded (16 MB) only when the window is shown for the first time.
+// On labels with `rtty` in freq-markers.js (DK0WCY) it listens for RTTY too and shows that while it lasts.
 
 window.CwPanel = class CwPanel extends FloatingWindow {
   constructor() {
     super();
     this._posKey = 'cw_panel_pos';
     this._worker = null; this._lastAudio = 0; this._tuned = null; this._state = '';
+    this._rtty = new RttyDecoding(d => this._showRtty(d)); this._inRtty = false;
     this._build();
     this._checkbox = document.getElementById('ckCwPanel');
     this._checkbox?.addEventListener('change', () => this.setOn(this._checkbox.checked));
@@ -51,11 +53,16 @@ window.CwPanel = class CwPanel extends FloatingWindow {
       if (show) { this._restorePosition(); this._start(); }
       this._restart();
     }
+    const rtty = show && FREQ_MARKERS.some(m => m.rtty && m.khz.some(khz => Math.abs(spectrum.frequency - khz * 1000) <= 200));
+    if (rtty !== this._rtty.running) {
+      if (rtty) this._rtty.start(); else this._rtty.stop();
+      this._inRtty = false;
+    }
     if (!show) return;
     const tuned = mode + spectrum.frequency;
     if (tuned !== this._tuned) { this._tuned = tuned; this._restart(); }
     this._el.querySelector('.cwp-status').textContent =
-      this._state || (performance.now() - this._lastAudio > 2000 ? 'no audio' : '');
+      this._inRtty ? 'RTTY' : this._state || (performance.now() - this._lastAudio > 2000 ? 'no audio' : '');
   }
 
   _start() {
@@ -72,7 +79,7 @@ window.CwPanel = class CwPanel extends FloatingWindow {
     this._worker.onmessage = ({ data }) => {
       if (data.type === 'ready') this._state = '';
       else if (data.type === 'error') fail(data.message);
-      else if (data.run === this._run) this._show(data);
+      else if (data.run === this._run && !this._inRtty) this._show(data);
     };
   }
 
@@ -80,9 +87,24 @@ window.CwPanel = class CwPanel extends FloatingWindow {
   _restart() {
     this._run = (this._run || 0) + 1;
     this._worker?.postMessage({ run: this._run });
+    this._rtty.restart(); this._inRtty = false;
     if (this._pending.textContent) this._final.textContent += this._pending.textContent;
     this._pending.textContent = '';
     this._newLine = this._final.textContent !== '';
+  }
+
+  _showRtty({ text, mode }) {
+    if (!mode) {
+      if (this._inRtty) this._restart();            // back to CW
+      return;
+    }
+    if (!this._inRtty) {
+      this._inRtty = true;
+      this._pending.textContent = '';               // what the CW decoder made of the RTTY signal
+      this._newLine = this._final.textContent !== '';
+      this.update();
+    }
+    if (text) this._show({ final: text, pending: '' });
   }
 
   _show({ final, pending }) {
@@ -100,7 +122,9 @@ window.CwPanel = class CwPanel extends FloatingWindow {
   // 16 bit mono audio of the receiver at 12 kHz, as bytes; called by radio.js
   feed(bytes) {
     this._lastAudio = performance.now();
-    if (this._el.hidden || !this._worker) return;
+    if (this._el.hidden) return;
+    this._rtty.feed(bytes);
+    if (!this._worker || this._inRtty) return;
     this._worker.postMessage(new Int16Array(bytes.slice().buffer));
   }
 };

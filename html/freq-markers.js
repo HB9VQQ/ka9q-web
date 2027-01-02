@@ -14,6 +14,7 @@
 // Order = priority when there is no room for all labels. offset and width in kHz: where the
 // signals are, seen from the dial frequency (mirrored in LSB); width 0 = a single frequency.
 // info, linkText, link: lines and web page for the info box while the mouse is over the label
+// rtty: sends RTTY too, the CW window decodes both there (cw-panel.js)
 // digital: a click also switches NR, EQ, Notch, RMNoise and Compress off (digital-tune.js)
 const FREQ_MARKERS = [
   { label: 'FT8',  name: 'FT8', digital: true, mode: 'usb', offset: 0, width: 3, color: '#ff40ff',
@@ -38,8 +39,8 @@ const FREQ_MARKERS = [
   { label: 'NCDXF', name: 'NCDXF/IARU beacons', mode: 'cwu', width: 0, color: '#60ff90',
     khz: [14100, 18110, 21150, 24930, 28200] },
   // 30 m: all day, 80 m: only some hours of the day
-  { label: 'DK0WCY', name: 'DK0WCY aurora beacon, space weather in CW', mode: 'cwu', width: 0, color: '#60ff90',
-    khz: [3579, 10144],
+  { label: 'DK0WCY', name: 'DK0WCY aurora beacon, space weather in CW and RTTY', mode: 'cwu', width: 0, color: '#60ff90',
+    khz: [3579, 10144], rtty: true,
     info: ['Scheggerott near Flensburg, Germany, 30 W', '10144 kHz: all day, 3579 kHz: 07-08 and 15-18 UTC (summer 1 h earlier)'],
     linkText: 'Meaning of the CW report: cq.sk', link: 'https://cq.sk/en/majak-dk0wcy' },
   { label: 'CW QRP', name: 'CW QRP (low power)', mode: 'cwu', width: 0, color: '#40e0e0',

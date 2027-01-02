@@ -36,6 +36,9 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
 
 #include "misc.h"
 #include "multicast.h"
@@ -141,6 +144,8 @@ onion_connection_status users(void *data, onion_request * req,
 onion_connection_status status(void *data, onion_request * req,
                                           onion_response * res);
 onion_connection_status version(void *data, onion_request * req,
+                                          onion_response * res);
+onion_connection_status qrz(void *data, onion_request * req,
                                           onion_response * res);
 
 pthread_mutex_t session_mutex;
@@ -539,6 +544,7 @@ int main(int argc,char **argv) {
   onion_url_add(urls, "status", status);
   onion_url_add(urls, "users", users);
   onion_url_add(urls, "version.json", version);
+  onion_url_add(urls, "qrz.json", qrz);
   onion_url_add(urls, "^$", home);
 
   onion_listen(o);
@@ -660,6 +666,45 @@ onion_connection_status version(void *data, onion_request * req,
     sprintf(text, "{\"Version\":\"%s\"}", webserver_version);
     onion_response_write0(res, text);
     return OCS_PROCESSED;
+}
+
+// HB9VQQ: qrz.json?call=HB9VQQ: passes the callsign to qrz-lookup.py on this host and its answer
+// back. 404 if that (optional) service does not run.
+#define QRZ_PORT 8097
+onion_connection_status qrz(void *data, onion_request * req,
+                                          onion_response * res) {
+  onion_response_set_header(res, "Content-Type", "application/json");
+  onion_response_set_header(res, "Cache-Control", "no-store");
+  char const *call = onion_request_get_query(req, "call");
+  size_t const len = call ? strlen(call) : 0;
+  if (len < 3 || len > 20 || strspn(call, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/") != len) {
+    onion_response_set_code(res, 400);
+    onion_response_write0(res, "{}");
+    return OCS_PROCESSED;
+  }
+  char text[4096];
+  size_t n = 0;
+  int const fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (fd >= 0) {
+    struct sockaddr_in const sin = { .sin_family = AF_INET, .sin_port = htons(QRZ_PORT),
+                                     .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+    struct timeval const tv = { .tv_sec = 20 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    char line[32];
+    int const l = snprintf(line, sizeof line, "%s\n", call);
+    if (connect(fd, (struct sockaddr const *)&sin, sizeof sin) == 0 && send(fd, line, l, MSG_NOSIGNAL) == l) {
+      ssize_t r;
+      while (n < sizeof text && (r = recv(fd, text + n, sizeof text - n, 0)) > 0)
+        n += r;
+    }
+    close(fd);
+  }
+  if (n == 0 || n == sizeof text) {
+    onion_response_set_code(res, 404);
+    onion_response_write0(res, "{}");
+  } else
+    onion_response_write(res, text, n);
+  return OCS_PROCESSED;
 }
 
 onion_connection_status home(void *data, onion_request * req,

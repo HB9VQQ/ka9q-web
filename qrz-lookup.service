@@ -1,0 +1,20 @@
+[Unit]
+Description=QRZ.com data for the info box of ka9q-web
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# /etc/qrz-lookup.conf: username=... and password=..., readable for root only
+LoadCredential=login:/etc/qrz-lookup.conf
+ExecStart=/usr/bin/python3 /usr/local/bin/qrz-lookup.py --login ${CREDENTIALS_DIRECTORY}/login
+DynamicUser=yes
+StateDirectory=qrz-lookup
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

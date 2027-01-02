@@ -244,7 +244,7 @@ const _callInp = document.querySelector('.call-inp'); if (_callInp) _callInp.add
   function hide() {
     visible = false;
     panel.style.display = 'none';
-    btn.style.color       = 'var(--teal-dim)';
+    btn.style.color       = 'var(--teal-txt)';
     btn.style.borderColor = 'var(--rule2)';
     btn.style.background  = 'var(--ink3)';
     const box = document.getElementById('analog_smeter_box');

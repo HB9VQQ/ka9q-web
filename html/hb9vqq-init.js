@@ -99,6 +99,9 @@ function setSolPill(label, value, cssClass) {
   const onAirPanel = new OnAirPanel(dxCluster, dxOverlay, onAirInfo);
   dxOverlay.onDraw = () => onAirPanel.update();
 
+  // HB9VQQ: frequency memories, button in the Tools group
+  new MemoriesPanel(document.getElementById('memories-btn'));
+
   // HB9VQQ: CW decoder window, shown in CWU and CWL (Options)
   window._cwPanel = new CwPanel();
   window._rttyPanel = new RttyPanel();

@@ -45,6 +45,7 @@
 * Options dialog in groups (windows, tuning, spectrum and waterfall, broadcast stations); data export and maintenance folded away
 * Phone layout (portrait, up to 760 px wide): large controls in rows, the less used ones behind a **More** button, swipe to pan and pinch to zoom in the spectrum. Up to 1560 px wide the control strip is narrower, so that it fits on a laptop
 * Frequency input Enter-to-tune support
+* **Frequency memories** (`memories-panel.js`) — button **★ Memories**: save up to 50 frequencies with mode and name, click to tune, export and import as a file. Stored in the visitor's browser, same format as upstream
 * Resizable spectrum/waterfall with live DX overlay tracking
 * Analog S-meter floating panel (draggable, analog/digital modes)
 * Audio recording, pan control, passband drag (middle: tune, edge: filter narrower or wider)

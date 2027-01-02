@@ -2139,7 +2139,7 @@ function loadSettings() {
   }
   const savedBand = localStorage.getItem("band"); if (savedBand) { const b = document.getElementById("band"); if (b) b.value = savedBand; }
   const savedRegion = localStorage.getItem("dx_region"); if (savedRegion) { const r = document.getElementById("dx-region-sel"); if (r) r.value = savedRegion; }
-  const savedDxMode = localStorage.getItem("dx_mode"); if (savedDxMode) { const dm = document.getElementById("dx-mode-sel"); if (dm) dm.value = savedDxMode; }
+  const savedDxMode = localStorage.getItem("dx_mode"); if (savedDxMode) { const dm = document.getElementById("dx-mode-sel"); if (dm) dm.value = savedDxMode; } // shown by SpotModeMenu (dx-cluster.js)
   target_preset = localStorage.getItem("preset");
   increment = parseFloat(localStorage.getItem("step")) || 1000; // HB9VQQ: guard NaN when step not saved
   const c = parseInt(localStorage.getItem("colorIndex")) || 9;

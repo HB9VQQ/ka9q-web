@@ -111,6 +111,52 @@ window.SpotMode = {
     return mode || spot.mode;   // outside these bands: as the bridge says
   },
 };
+// HB9VQQ: list to tick the modes of the spots, opened by the Mode button of the DX strip. No mode ticked means all.
+// The button's value is what radio.js saves: 'All' or the modes with commas, e.g. 'SSB,RTTY'.
+window.SpotModeMenu = class SpotModeMenu {
+  static MODES = ['CW', 'SSB', 'FT8', 'FT4', 'RTTY'];
+  constructor(button, onChange) {
+    this._button = button; this._onChange = onChange; this.chosen = null;
+    const el = this._el = document.createElement('div');
+    el.id = 'dx-mode-menu'; el.hidden = true;
+    for (const m of ['All', ...SpotModeMenu.MODES, 'Other']) {
+      const label = document.createElement('label'), box = document.createElement('input');
+      box.type = 'checkbox'; box.value = m;
+      label.append(box, m);
+      if (m === 'Other') label.title = 'All other modes: DIGI, PSK, JS8, WSPR ...';
+      el.appendChild(label);
+    }
+    document.body.appendChild(el);
+    this._boxes = [...el.querySelectorAll('input')];
+    el.addEventListener('change', e => {
+      const ticked = this._boxes.slice(1).filter(b => b.checked).map(b => b.value);
+      this.set(e.target.value === 'All' ? '' : ticked.join());
+      this._onChange();
+    });
+    button.addEventListener('click', () => el.hidden ? this._open() : this._close());
+    document.addEventListener('pointerdown', e => {
+      if (!el.contains(e.target) && !button.contains(e.target)) this._close();
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') this._close(); });
+    window.addEventListener('resize', () => this._close());
+    this.set('');
+  }
+  // 'All', one mode or several with commas
+  set(text) {
+    const all = this._boxes.slice(1).map(b => b.value), modes = all.filter(m => (text || '').split(',').includes(m));
+    this.chosen = modes.length && modes.length < all.length ? new Set(modes) : null;
+    this._boxes.forEach((b, i) => { b.checked = i ? !!this.chosen?.has(b.value) : !this.chosen; });
+    this._button.value = this.chosen ? modes.join() : 'All';
+    this._button.textContent = this.chosen ? modes.join(', ') : 'All';
+  }
+  _open() {
+    const r = this._button.getBoundingClientRect(), el = this._el;
+    el.hidden = false;
+    el.style.left = Math.max(0, Math.min(r.left, window.innerWidth - el.offsetWidth)) + 'px';
+    el.style.top = Math.max(0, r.top - el.offsetHeight - 4) + 'px';
+  }
+  _close() { this._el.hidden = true; }
+};
 window.DXCluster = class DXCluster {
   constructor(wsUrl, maxAgeMinutes = 30) {
     this._url = wsUrl; this.maxAge = maxAgeMinutes;
@@ -195,7 +241,8 @@ window.DXOverlay = class DXOverlay {
   constructor(canvas, cluster, spectrumRef) {
     this._canvas = canvas; this._ctx = canvas.getContext('2d');
     this._cluster = cluster; this._spectrum = spectrumRef;
-    this.enabled = true; this.modeFilter = 'ALL';
+    this.enabled = true;
+    this.modeFilter = null;  // Set of the chosen modes (SpotModeMenu), null = all
     this._labelBoxes = []; this._onAirBoxes = [];
     this._lines = [];        // { x, spot } of every line drawn
   }
@@ -226,6 +273,9 @@ window.DXOverlay = class DXOverlay {
     for (const line of this._lines)
       if (Math.abs(line.x - x) <= 5 && !(best && Math.abs(best.x - x) <= Math.abs(line.x - x))) best = line;
     return best && best.spot;
+  }
+  showsMode(mode) {
+    return !this.modeFilter || this.modeFilter.has(SpotModeMenu.MODES.includes(mode) ? mode : 'Other');
   }
   _modeColor(mode) {
     switch (mode) {
@@ -259,7 +309,7 @@ window.DXOverlay = class DXOverlay {
     const now = Date.now(), maxAge = this._cluster.maxAge;
     const vis = [], onAir = [];
     for (const spot of this._cluster.recent()) {
-      if (this.modeFilter !== 'ALL' && spot.mode !== this.modeFilter) continue;
+      if (!this.showsMode(spot.mode)) continue;
       if (this._cluster.spotterRegion !== 'All' && spot._continent !== this._cluster.spotterRegion) continue;
       const x = this.freqToX(spot.frequency * 1000);
       if (x < 0 || x > canvas.width) continue;

@@ -151,7 +151,6 @@ function setSolPill(label, value, cssClass) {
 
   // DX strip controls
   const ageSelect  = document.querySelector('.dxg .sel:nth-of-type(1)');
-  const modeSelect = document.querySelector('.dxg .sel:nth-of-type(2)');
   const bridgeInp = document.querySelector('.bridge-inp');
   if (bridgeInp && !bridgeInp.value) bridgeInp.value = (window.STATION_CONFIG && STATION_CONFIG.dxClusterWs) || 'wss://dxmap.hb9vqq.ch/dx-ws';
   const applyBtn   = document.querySelector('.bridge-inp + .icon-btn');
@@ -160,8 +159,8 @@ function setSolPill(label, value, cssClass) {
     dxCluster.maxAge = parseInt(ageSelect.value);
     dxOverlay.draw();
   });
-  if (modeSelect) modeSelect.addEventListener('change', () => {
-    dxOverlay.modeFilter = modeSelect.value.toUpperCase();
+  const modeMenu = new SpotModeMenu(document.getElementById('dx-mode-sel'), () => {
+    dxOverlay.modeFilter = modeMenu.chosen;
     dxOverlay.draw();
     if (typeof saveSettings === 'function') saveSettings();
   });
@@ -318,8 +317,8 @@ spectrum.canvas.addEventListener('click', e => {
   // ── HB9VQQ BEGIN: restore saved DX filter settings (region + mode) ──
 const _savedRegion = localStorage.getItem("dx_region");
   if (_savedRegion) { const r = document.getElementById("dx-region-sel"); if (r) { r.value = _savedRegion; dxCluster.spotterRegion = _savedRegion; } }
-  const _savedDxMode = localStorage.getItem("dx_mode");
-  if (_savedDxMode) { const dm = document.getElementById("dx-mode-sel"); if (dm) { dm.value = _savedDxMode; dxOverlay.modeFilter = _savedDxMode.toUpperCase(); } }
+  modeMenu.set(localStorage.getItem("dx_mode"));
+  dxOverlay.modeFilter = modeMenu.chosen;
 // ── HB9VQQ END: restore saved DX filter settings (region + mode) ──
 })();
 

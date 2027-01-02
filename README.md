@@ -122,7 +122,7 @@ in a Web Worker. Hold the mouse over the list to see the carriers that were foun
 * Age fade over configurable window (default 30 min)
 * Row staggering for overlapping spots
 * Click a label or its line (within 5 pixels) to tune to the spot; a click anywhere else tunes to the clicked frequency
-* Mode filter (ALL / CW / SSB / FT8 / FT4 / RTTY)
+* Mode filter: tick one or several of CW / SSB / FT8 / FT4 / RTTY / Other (DIGI, PSK, JS8 ...), nothing ticked shows all
 * Spotter region filter (ALL / EU / NA / SA / AS / AF / OC)
 * Reconnecting WebSocket with exponential backoff
 * **ON AIR badge for DXpeditions** — spots of DXpeditions that are running now get a red ON AIR badge, a solid line and their own rows. One spot per band and mode is kept for them. The list comes from [DA6IT.de](https://da6it.de/en/dxpeditions/) via `dxpeditions-to-json.py`; without the list all spots look normal
